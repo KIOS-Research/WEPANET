@@ -762,5 +762,13 @@
   "Save PNG": "保存 PNG",
   "Click to open it larger": "单击以放大查看",
   "From This Computer…": "从此计算机…",
-  "From an address: a GitHub link or a raw URL": "从地址：GitHub 链接或原始 URL"
+  "From an address: a GitHub link or a raw URL": "从地址：GitHub 链接或原始 URL",
+  "Examples": "示例",
+  "Greece: Hellenic Cadastre (Ktimatologio)": "希腊：希腊地籍 (Ktimatologio)",
+  "Cyprus: Cadastral map (Greek)": "塞浦路斯：地籍图（希腊语）",
+  "Cyprus: Cadastral map (English)": "塞浦路斯：地籍图（英语）",
+  "Cyprus: Orthophotos 2019": "塞浦路斯：2019 年正射影像",
+  "Cyprus: Orthophotos 2014 (10 cm)": "塞浦路斯：2014 年正射影像 (10 cm)",
+  "World: OpenStreetMap (terrestris)": "全球：OpenStreetMap (terrestris)",
+  "Shown from 1:{} closer: zoom in to see it.": "从 1:{} 起放大时显示：请放大以查看。"
 }

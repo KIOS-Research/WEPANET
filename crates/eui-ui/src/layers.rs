@@ -66,10 +66,15 @@ pub struct MapLayer {
     /// A DXF layer's lines (kept in the project file beside project.json).
     #[serde(skip)]
     pub lines: Lines,
-    /// Where a WMS layer has data, as the server states it: west, south,
-    /// east, north in degrees.
+    /// Where a WMS or ArcGIS layer has data, as the server states it: west,
+    /// south, east, north in degrees.
     #[serde(default)]
     pub extent: Option<[f64; 4]>,
+    /// The smallest scale it is drawn at, as a scale's denominator (an
+    /// ArcGIS layer's minScale: 10000 is shown from 1:10,000 closer); 0 for
+    /// any scale.
+    #[serde(default)]
+    pub min_scale: f64,
 }
 
 impl Default for MapLayer {
@@ -89,6 +94,7 @@ impl Default for MapLayer {
             fill: true,
             lines: Lines::default(),
             extent: None,
+            min_scale: 0.0,
         }
     }
 }
@@ -363,6 +369,8 @@ struct CapLayer {
     /// Where it has data (west, south, east, north in degrees; a WMS layer
     /// without its own takes its parent's).
     extent: Option<[f64; 4]>,
+    /// See [`MapLayer::min_scale`].
+    min_scale: f64,
 }
 
 /// An ArcGIS map service's address, without what follows `MapServer`.
@@ -412,6 +420,15 @@ fn parse_arcgis(json: &str, url: &str) -> Result<Caps, String> {
         }
         d
     };
+    // the service's extent, for each of its layers, and the smallest scale
+    // it draws at (a cached service's), for those without their own
+    let extent = arcgis_extent(&v);
+    let scale = |v: &serde_json::Value| {
+        v.get("minScale")
+            .and_then(|s| s.as_f64())
+            .filter(|s| s.is_finite() && *s > 0.0)
+    };
+    let service_scale = scale(&v).unwrap_or(0.0);
     let layers = list
         .iter()
         .filter_map(|l| {
@@ -424,7 +441,8 @@ fn parse_arcgis(json: &str, url: &str) -> Result<Caps, String> {
                     .get("defaultVisibility")
                     .and_then(|d| d.as_bool())
                     .unwrap_or(false),
-                extent: None,
+                extent,
+                min_scale: scale(l).unwrap_or(service_scale),
             })
         })
         .collect();
@@ -492,6 +510,37 @@ fn geographic_box(layer: roxmltree::Node) -> Option<[f64; 4]> {
         [v("minx")?, v("miny")?, v("maxx")?, v("maxy")?]
     };
     (b.iter().all(|x| x.is_finite()) && b[0] < b[2] && b[1] < b[3]).then_some(b)
+}
+
+/// An ArcGIS map service's extent in degrees (west, south, east, north),
+/// from its fullExtent (or initialExtent) in the service's coordinate system.
+fn arcgis_extent(v: &serde_json::Value) -> Option<[f64; 4]> {
+    let e = v.get("fullExtent").or_else(|| v.get("initialExtent"))?;
+    let n = |k: &str| e.get(k).and_then(|x| x.as_f64()).filter(|x| x.is_finite());
+    let (x0, y0, x1, y1) = (n("xmin")?, n("ymin")?, n("xmax")?, n("ymax")?);
+    let sr = e.get("spatialReference")?;
+    let wkid = sr
+        .get("latestWkid")
+        .or_else(|| sr.get("wkid"))
+        .and_then(|w| w.as_u64())?;
+    // Esri's own codes of Web Mercator
+    let wkid = if matches!(wkid, 102100 | 102113) {
+        3857
+    } else {
+        wkid
+    };
+    let geo = Geo::parse(&format!("EPSG:{wkid}")).ok()?;
+    let (mut w, mut s, mut e, mut n) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for i in 0..=4 {
+        for j in 0..=4 {
+            let x = x0 + (x1 - x0) * i as f64 / 4.0;
+            let y = y0 + (y1 - y0) * j as f64 / 4.0;
+            if let Some([lon, lat]) = geo.to_lonlat([x, y]) {
+                (w, s, e, n) = (w.min(lon), s.min(lat), e.max(lon), n.max(lat));
+            }
+        }
+    }
+    (w <= e && s <= n).then(|| [w.max(-180.0), s.max(-90.0), e.min(180.0), n.min(90.0)])
 }
 
 /// `extent` (degrees) in the map's coordinates, through the project's
@@ -593,6 +642,7 @@ fn parse_wms(xml: &str, url: &str) -> Result<Caps, String> {
                 depth,
                 default: false,
                 extent,
+                min_scale: 0.0,
             });
             walk(c, depth + 1, extent, layers, crs);
         }
@@ -1000,9 +1050,26 @@ enum Change {
     Table(usize),
 }
 
+/// The map's scale at the middle of the view, as a scale's denominator, as
+/// the server counts it for the pictures asked (pixels of the screen at
+/// 96 dpi), or None without the map's coordinate system.
+fn map_scale(app: &EpanetApp, pixels_per_point: f32) -> Option<f64> {
+    let geo = crate::basemap::geo_ref(app).ok()?;
+    let rect = app.export.map_rect?;
+    let c = rect.center();
+    let a = geo.to_lonlat(app.view.to_world(rect, c))?;
+    let b = geo.to_lonlat(app.view.to_world(rect, c + vec2(100.0, 0.0)))?;
+    let (la, lb) = (a[1].to_radians(), b[1].to_radians());
+    let h = ((lb - la) / 2.0).sin().powi(2)
+        + la.cos() * lb.cos() * ((b[0] - a[0]).to_radians() / 2.0).sin().powi(2);
+    let meters = 2.0 * 6_371_008.8 * h.sqrt().asin();
+    let pixels = 100.0 * pixels_per_point as f64;
+    (meters > 0.0).then(|| meters / pixels / (0.0254 / 96.0))
+}
+
 /// The box of the lines of the layers `ls` (DXF layers have one).
-/// Where a layer has data on the map: a DXF layer's lines, a WMS layer's
-/// extent (with the project's coordinate system).
+/// Where a layer has data on the map: a DXF layer's lines, a WMS or ArcGIS
+/// layer's extent (with the project's coordinate system).
 fn layer_bounds(l: &MapLayer, geo: Option<&Geo>) -> Option<[f64; 4]> {
     l.lines.0.bounds.or_else(|| extent_on_map(geo?, l.extent?))
 }
@@ -1022,7 +1089,10 @@ fn layers_bounds(bounds: impl IntoIterator<Item = Option<[f64; 4]>>) -> Option<[
 /// their groups.
 fn list(app: &mut EpanetApp, ui: &mut Ui, red: Color32) {
     let n = app.prefs.map_layers.len();
-    let geo = crate::basemap::geo_ref(app).ok();
+    // as the pictures are drawn: none without the map's coordinate system
+    let has_geo = crate::basemap::geo(app).is_ok();
+    let scale = map_scale(app, ui.ctx().pixels_per_point()).filter(|_| has_geo);
+    let geo = crate::basemap::geo_ref(app).ok().filter(|_| has_geo);
     let bounds: Vec<Option<[f64; 4]>> = app
         .prefs
         .map_layers
@@ -1171,6 +1241,20 @@ fn list(app: &mut EpanetApp, ui: &mut Ui, red: Color32) {
                         crate::widgets::slider(ui, true, &mut o, 0.0..=1.0, false, None);
                         l.opacity = o as f32;
                     });
+                    // too far out for the server to draw it
+                    if let Some(s) = scale
+                        && l.min_scale > 0.0
+                        && s > l.min_scale
+                    {
+                        let text = crate::i18n::trf(
+                            "Shown from 1:{} closer: zoom in to see it.",
+                            &[&format!("{:.0}", l.min_scale)],
+                        );
+                        ui.horizontal(|ui| {
+                            ui.add_space(indent);
+                            ui.add(egui::Label::new(RichText::new(text).weak().small()).wrap());
+                        });
+                    }
                     if let Some(e) = error {
                         ui.horizontal(|ui| {
                             ui.add_space(indent);
@@ -1541,6 +1625,7 @@ fn chosen(st: &Adding) -> Vec<MapLayer> {
             info_format: caps.info_format.clone(),
             group: group.clone(),
             extent: l.extent,
+            min_scale: l.min_scale,
             ..Default::default()
         });
     }
@@ -1553,6 +1638,8 @@ fn chosen(st: &Adding) -> Vec<MapLayer> {
             crs: caps.crs.clone(),
             info_format: caps.info_format.clone(),
             group,
+            // the service's
+            extent: caps.layers.first().and_then(|l| l.extent),
             ..Default::default()
         });
     }
@@ -1565,6 +1652,41 @@ fn descendants(layers: &[CapLayer], k: usize) -> impl Iterator<Item = usize> + '
     let depth = layers[k].depth;
     (k + 1..layers.len()).take_while(move |&j| layers[j].depth > depth)
 }
+
+/// Map services the Add Layer window offers as examples: (name, service,
+/// address).
+const EXAMPLES: [(&str, Service, &str); 6] = [
+    (
+        "Greece: Hellenic Cadastre (Ktimatologio)",
+        Service::Wms,
+        "https://gis.ktimanet.gr/wms/wmsopen/wmsserver.aspx",
+    ),
+    (
+        "Cyprus: Cadastral map (Greek)",
+        Service::ArcGis,
+        "https://eservices.dls.moi.gov.cy/arcgis/rest/services/National/CadastralMap_GR/MapServer",
+    ),
+    (
+        "Cyprus: Cadastral map (English)",
+        Service::ArcGis,
+        "https://eservices.dls.moi.gov.cy/arcgis/rest/services/National/CadastralMap_EN/MapServer",
+    ),
+    (
+        "Cyprus: Orthophotos 2019",
+        Service::ArcGis,
+        "https://eservices.dls.moi.gov.cy/arcgis/rest/services/BASEMAPS/Orthoimagery_2019_WebMercator/MapServer",
+    ),
+    (
+        "Cyprus: Orthophotos 2014 (10 cm)",
+        Service::ArcGis,
+        "https://eservices.dls.moi.gov.cy/arcgis/rest/services/BASEMAPS/Imagery_Orthophoto_2014_10cm/MapServer",
+    ),
+    (
+        "World: OpenStreetMap (terrestris)",
+        Service::Wms,
+        "https://ows.terrestris.de/osm/service",
+    ),
+];
 
 /// The Add Layer window: a service's address, its layers to choose from.
 pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
@@ -1598,6 +1720,22 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             }
             go = ui.button(crate::i18n::tr("Connect")).clicked()
                 || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+        });
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(crate::i18n::tr("Examples")).weak());
+            egui::ComboBox::from_id_salt("layer_examples")
+                .selected_text("…")
+                .width(400.0)
+                .show_ui(ui, |ui| {
+                    for (name, service, url) in EXAMPLES {
+                        let r = ui.selectable_label(false, crate::i18n::tr(name));
+                        if r.on_hover_text(url).clicked() {
+                            st.url = url.to_string();
+                            st.service = service;
+                            go = true;
+                        }
+                    }
+                });
         });
         if !recent.is_empty() {
             ui.horizontal(|ui| {
@@ -2462,6 +2600,125 @@ fn draw_identified(app: &mut EpanetApp, painter: &egui::Painter, rect: Rect) {
 mod tests {
     use super::*;
 
+    /// The example services are https addresses of their kind, and choosing
+    /// one in the Add Layer window fills in its address and kind.
+    #[test]
+    fn zoom_to_layer_shows_an_arcgis_layer() {
+        use eframe::App as _;
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        app.dialog = crate::app::Dialog::None;
+        let c = parse_arcgis(ARCGIS, "https://e.example/arcgis/rest/services/X/MapServer").unwrap();
+        let st = Adding {
+            checked: vec![true, false, false],
+            name: c.title.clone(),
+            caps: Some(c),
+            ..Default::default()
+        };
+        let l = chosen(&st).remove(0);
+        assert_eq!(l.min_scale, 10000.0);
+        app.prefs.map_layers.push(l);
+        // a project with nothing placed: longitude and latitude
+        assert_eq!(crate::basemap::crs_def(&app).as_deref(), Some("EPSG:4326"));
+        let mut f = eframe::Frame::_new_kittest();
+        let mut zoomed = None;
+        for k in 0..12 {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 900.0))),
+                time: Some(k as f64 * 0.2),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx(), &mut f);
+                app.ui(ui, &mut f);
+            });
+            out.textures_delta.clear();
+            if k == 3 {
+                let b = layer_bounds(&app.prefs.map_layers[0], crate::basemap::geo_ref(&app).ok())
+                    .expect("Zoom to Layer");
+                crate::dxf_layer::zoom_to(&mut app, b);
+                zoomed = Some(b);
+            }
+        }
+        // the view is the layer's extent with a margin of 5%, not degrees more
+        let b = zoomed.unwrap();
+        let rect = app.export.map_rect.unwrap();
+        let [x0, y0] = app.view.to_world(rect, rect.left_bottom());
+        let [x1, y1] = app.view.to_world(rect, rect.right_top());
+        assert!(x0 > b[0] - 0.5 && x1 < b[2] + 0.5 || y0 > b[1] - 0.5 && y1 < b[3] + 0.5);
+        // and its picture is asked for
+        let asked: Vec<_> = app
+            .layers
+            .views
+            .values()
+            .filter_map(|v| v.loading.as_ref())
+            .collect();
+        assert_eq!(asked.len(), 1);
+        assert!(asked[0].2.contains("/export?"));
+        // too far out for its minScale (1:10,000)
+        assert!(map_scale(&app, 1.0).unwrap() > 10000.0);
+    }
+
+    #[test]
+    fn the_example_services_fill_the_add_layer_window() {
+        for (name, service, url) in EXAMPLES {
+            assert!(url.starts_with("https://"), "{name}");
+            if let Some(s) = guess_service(url) {
+                assert_eq!(s, service, "{name}");
+            }
+            if service == Service::ArcGis {
+                assert!(url.ends_with("/MapServer"), "{name}");
+            }
+        }
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        let run = |app: &mut EpanetApp, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 700.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                dialog(app, ui);
+            });
+            out.textures_delta.clear();
+            out
+        };
+        let text_at = |out: &egui::FullOutput, want: &str| {
+            out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == want => {
+                    Some(t.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+        };
+        let out = run(&mut app, Vec::new());
+        // the list (its "…", with no addresses used before) opens on a
+        // click, and its first item is chosen
+        let c = text_at(&out, "…").expect("the examples list");
+        let click = |pos: Pos2| {
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]
+        };
+        run(&mut app, click(c));
+        let out = run(&mut app, Vec::new());
+        let first = text_at(&out, EXAMPLES[0].0).expect("the examples listed");
+        run(&mut app, click(first));
+        assert_eq!(app.layers.adding.url, EXAMPLES[0].2);
+        assert_eq!(app.layers.adding.service, Service::Wms);
+    }
+
     /// A box selects the DXF lines in or across it (not those outside), and
     /// all of them become pipes joined where their ends meet.
     #[test]
@@ -2518,10 +2775,12 @@ mod tests {
     }
 
     const ARCGIS: &str = r#"{"currentVersion":10.91,"mapName":"ΤΕΜΑΧΙΑ","layers":[
-        {"id":0,"name":"ΤΕΜΑΧΙΑ","parentLayerId":-1,"defaultVisibility":true},
+        {"id":0,"name":"ΤΕΜΑΧΙΑ","parentLayerId":-1,"defaultVisibility":true,"minScale":10000,"maxScale":0},
         {"id":1,"name":"ΦΥΛΛΑ_ΣΧΕΔΙΑ","parentLayerId":-1,"defaultVisibility":false,"subLayerIds":[2]},
         {"id":2,"name":"Cassini_1_5000","parentLayerId":1,"defaultVisibility":false}],
-        "spatialReference":{"wkid":102100,"latestWkid":3857}}"#;
+        "spatialReference":{"wkid":102100,"latestWkid":3857},
+        "fullExtent":{"xmin":3587385.316,"ymin":3713355.151,"xmax":3858125.603,"ymax":4266145.364,
+          "spatialReference":{"wkid":102100,"latestWkid":3857}}}"#;
 
     const WMS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms"
@@ -2549,6 +2808,13 @@ mod tests {
         );
         let c = parse_arcgis(ARCGIS, url).unwrap();
         assert_eq!(c.title, "ΤΕΜΑΧΙΑ");
+        // the service's extent (Web Mercator, Esri's 102100), in degrees,
+        // for Zoom to Layer: Cyprus
+        let e = c.layers[0].extent.expect("an extent");
+        let near = |a: f64, b: f64| (a - b).abs() < 0.01;
+        assert!(near(e[0], 32.226) && near(e[1], 31.619), "{e:?}");
+        assert!(near(e[2], 34.658) && near(e[3], 35.749), "{e:?}");
+        assert!(c.layers.iter().all(|l| l.extent == Some(e)));
         assert_eq!(c.layers.len(), 3);
         assert_eq!((c.layers[2].depth, c.layers[0].default), (1, true));
         let mut st = Adding {

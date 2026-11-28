@@ -732,8 +732,9 @@ pub fn zoom_to(app: &mut EpanetApp, b: [f64; 4]) {
     let Some(rect) = app.export.map_rect else {
         return;
     };
-    // a point or a straight line still gets an area around it
-    let pad = ((b[2] - b[0]).max(b[3] - b[1]) * 0.05).max(5.0);
+    // a margin of 5%; a point still gets an area around it
+    let size = (b[2] - b[0]).max(b[3] - b[1]);
+    let pad = if size > 0.0 { size * 0.05 } else { 5.0 };
     app.view
         .fit(rect, Some([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]));
     let (center, scale) = (app.view.center, app.view.scale);

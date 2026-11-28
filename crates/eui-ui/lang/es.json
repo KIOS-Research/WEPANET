@@ -762,5 +762,13 @@
   "Save PNG": "Guardar PNG",
   "Click to open it larger": "Haga clic para abrirla más grande",
   "From This Computer…": "Desde este equipo…",
-  "From an address: a GitHub link or a raw URL": "Desde una dirección: un enlace de GitHub o una URL raw"
+  "From an address: a GitHub link or a raw URL": "Desde una dirección: un enlace de GitHub o una URL raw",
+  "Examples": "Ejemplos",
+  "Greece: Hellenic Cadastre (Ktimatologio)": "Grecia: Catastro Helénico (Ktimatologio)",
+  "Cyprus: Cadastral map (Greek)": "Chipre: Mapa catastral (griego)",
+  "Cyprus: Cadastral map (English)": "Chipre: Mapa catastral (inglés)",
+  "Cyprus: Orthophotos 2019": "Chipre: Ortofotos 2019",
+  "Cyprus: Orthophotos 2014 (10 cm)": "Chipre: Ortofotos 2014 (10 cm)",
+  "World: OpenStreetMap (terrestris)": "Mundo: OpenStreetMap (terrestris)",
+  "Shown from 1:{} closer: zoom in to see it.": "Se muestra desde 1:{} y más cerca: acerque el mapa para verla."
 }

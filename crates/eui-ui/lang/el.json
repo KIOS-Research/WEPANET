@@ -762,5 +762,13 @@
   "Save PNG": "Αποθήκευση PNG",
   "Click to open it larger": "Κλικ για να ανοίξει σε μεγαλύτερο μέγεθος",
   "From This Computer…": "Από αυτόν τον υπολογιστή…",
-  "From an address: a GitHub link or a raw URL": "Από διεύθυνση: link του GitHub ή raw URL"
+  "From an address: a GitHub link or a raw URL": "Από διεύθυνση: link του GitHub ή raw URL",
+  "Examples": "Παραδείγματα",
+  "Greece: Hellenic Cadastre (Ktimatologio)": "Ελλάδα: Ελληνικό Κτηματολόγιο",
+  "Cyprus: Cadastral map (Greek)": "Κύπρος: Κτηματικός χάρτης (ελληνικά)",
+  "Cyprus: Cadastral map (English)": "Κύπρος: Κτηματικός χάρτης (αγγλικά)",
+  "Cyprus: Orthophotos 2019": "Κύπρος: Ορθοφωτογραφίες 2019",
+  "Cyprus: Orthophotos 2014 (10 cm)": "Κύπρος: Ορθοφωτογραφίες 2014 (10 cm)",
+  "World: OpenStreetMap (terrestris)": "Κόσμος: OpenStreetMap (terrestris)",
+  "Shown from 1:{} closer: zoom in to see it.": "Εμφανίζεται από 1:{} και πιο κοντά: κάντε zoom in για να το δείτε."
 }

@@ -521,9 +521,12 @@ pub(crate) fn crs_def(app: &EpanetApp) -> Option<String> {
     if let Some(d) = app.project_crs() {
         return Some(d);
     }
-    app.bounds()
-        .filter(|&b| looks_lonlat(b))
-        .map(|_| "EPSG:4326".to_string())
+    match app.bounds() {
+        Some(b) => looks_lonlat(b).then(|| "EPSG:4326".to_string()),
+        // a project with nothing placed yet: longitude and latitude, so that
+        // map layers and basemaps show
+        None => Some("EPSG:4326".to_string()),
+    }
 }
 
 /// Opens the Coordinate Reference System Selector for the project.
