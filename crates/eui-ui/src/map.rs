@@ -8,7 +8,7 @@ use eui_core::props::Element;
 use eui_core::{LinkKind, LinkVar, NodeKind};
 
 use crate::app::{DragSnap, EpanetApp, Tool};
-use crate::geometry::Occupancy;
+use crate::geometry::{LinkState, Occupancy};
 use crate::style::{self, Legend};
 
 /// World <-> screen transform. World Y points up, screen Y points down.
@@ -463,14 +463,25 @@ pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
             if selected || highlight(false, i) {
                 width += 2.0;
             }
+            // a closed link is dashed
+            let state = app.geom.states.get(i).copied().unwrap_or_default();
+            let line = |w: f32, c: Color32| {
+                if state == LinkState::Closed {
+                    let w = w.max(1.0);
+                    Shape::dashed_line(&pts, Stroke::new(w, c), 2.0 * w + 4.0, 1.5 * w + 3.0)
+                } else {
+                    vec![Shape::line(pts.clone(), Stroke::new(w, c))]
+                }
+            };
             if app.prefs.link_border {
-                painter.add(Shape::line(pts.clone(), Stroke::new(width + 2.0, OUTLINE)));
+                painter.extend(line(width + 2.0, OUTLINE));
             }
-            painter.add(Shape::line(pts.clone(), Stroke::new(width, color)));
+            painter.extend(line(width, color));
 
             let (mid, dir) = midpoint(&pts);
             mids.push((i, mid));
             // unticked Pumps or Valves leave the link without its symbol
+            let check_valve = state == LinkState::CheckValve && app.prefs.show_valves;
             match kind {
                 LinkKind::Pump if app.prefs.show_pumps => {
                     draw_pump(&painter, mid, dir, symbol, color)
@@ -478,9 +489,13 @@ pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
                 LinkKind::Valve if app.prefs.show_valves => {
                     draw_valve(&painter, mid, dir, symbol, color)
                 }
+                LinkKind::Pipe if check_valve => {
+                    draw_check_valve(&painter, mid, dir, symbol, color)
+                }
                 _ => {}
             }
             if arrows
+                && !check_valve
                 && kind == LinkKind::Pipe
                 && bb.size().length() > 40.0
                 && let Some(q) = app.link_result(i, LinkVar::Flow)
@@ -1140,6 +1155,25 @@ fn draw_valve(painter: &egui::Painter, c: Pos2, dir: Vec2, size: f32, color: Col
     }
 }
 
+/// A check valve on a pipe: a triangle pointing the way flow may go (from
+/// the pipe's start node to its end node), with a bar across its tip.
+fn draw_check_valve(painter: &egui::Painter, c: Pos2, dir: Vec2, size: f32, color: Color32) {
+    let n = dir.rot90();
+    let tip = c + dir * size;
+    let back = c - dir * size;
+    let edge = Stroke::new(1.0, OUTLINE);
+    painter.add(Shape::convex_polygon(
+        vec![tip, back + n * size, back - n * size],
+        color,
+        edge,
+    ));
+    let bar = Rect::from_two_pos(
+        tip + n * size - dir * 0.6,
+        tip - n * size + dir * (0.4 * size).max(1.5),
+    );
+    painter.rect(bar, 0.0, color, edge, StrokeKind::Middle);
+}
+
 /// A flow direction arrow; `size` 4 is the original 8-point-long arrow.
 fn draw_arrow(painter: &egui::Painter, c: Pos2, dir: Vec2, size: f32, color: Color32) {
     let k = size / 4.0;
@@ -1767,6 +1801,61 @@ mod tests {
         assert!(!app.prefs.node_legend_visible);
         let t = frame(&mut app, &ctx, vec![]);
         assert!(!t.iter().any(|(s, _)| s.starts_with("Elevation (")));
+    }
+
+    /// A closed pipe is drawn dashed, and a pipe with a check valve gets
+    /// its symbol (with Valves ticked).
+    #[test]
+    fn closed_pipes_are_dashed_and_check_valves_marked() {
+        use eui_core::props::PropKey;
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        app.load_example("Net1", eui_core::examples::NET1);
+        let mut f = eframe::Frame::_new_kittest();
+        let mut frame = |app: &mut EpanetApp| {
+            let mut shapes = Vec::new();
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0))),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    app.logic(ui.ctx(), &mut f);
+                    app.ui(ui, &mut f);
+                });
+                out.textures_delta.clear();
+                shapes = out.shapes;
+            }
+            let dashes = shapes
+                .iter()
+                .filter(|c| matches!(c.shape, Shape::LineSegment { .. }))
+                .count();
+            let triangles = shapes
+                .iter()
+                .filter(|c| matches!(&c.shape, Shape::Path(p) if p.closed && p.points.len() == 3))
+                .count();
+            (dashes, triangles)
+        };
+        let (dashes, triangles) = frame(&mut app);
+        let pipe = |app: &EpanetApp, id: &str| {
+            Element::Link(app.net.links.iter().position(|l| l.id == id).unwrap())
+        };
+        let status = PropKey::Field(4);
+        let p = pipe(&app, "21");
+        app.net.set_prop(p, status, "Closed").unwrap();
+        app.generation += 1;
+        let (closed, _) = frame(&mut app);
+        assert!(closed > dashes + 5, "{dashes} -> {closed}");
+        app.net.set_prop(p, status, "Open").unwrap();
+        let cv = pipe(&app, "22");
+        app.net.set_prop(cv, status, "CV").unwrap();
+        app.generation += 1;
+        let (open, with_cv) = frame(&mut app);
+        assert_eq!(open, dashes);
+        assert_eq!(with_cv, triangles + 1);
+        // with Valves unticked, no symbol
+        app.prefs.show_valves = false;
+        let (_, hidden) = frame(&mut app);
+        assert!(hidden < with_cv);
     }
 
     /// Unticking Tanks/Reservoirs, Pumps or Valves hides only their symbols:

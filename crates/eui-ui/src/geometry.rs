@@ -3,7 +3,20 @@
 //! links) cannot afford to rebuild these every frame, so they are cached and
 //! rebuilt only when the network changes.
 
-use eui_core::Network;
+use std::collections::HashMap;
+
+use eui_core::{LinkKind, Network};
+
+/// A link's initial status, as the map shows it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LinkState {
+    #[default]
+    Open,
+    /// Closed (a pipe's Initial Status, a pump's or valve's in [STATUS]).
+    Closed,
+    /// A pipe with a check valve.
+    CheckValve,
+}
 
 #[derive(Default)]
 pub struct Geometry {
@@ -17,6 +30,8 @@ pub struct Geometry {
     pub ends: Vec<Option<(usize, usize)>>,
     /// World bounding box of each link with both ends placed.
     pub boxes: Vec<Option<[f64; 4]>>,
+    /// Each link's initial status.
+    pub states: Vec<LinkState>,
 }
 
 impl Geometry {
@@ -26,6 +41,7 @@ impl Geometry {
         if self.key != Some(key) {
             self.key = Some(key);
             self.ends = net.links.iter().map(|l| net.link_ends(l)).collect();
+            self.states = link_states(net);
             self.moved = true;
         }
         if self.moved {
@@ -63,6 +79,33 @@ impl Geometry {
         }
         self.bounds = all;
     }
+}
+
+/// The initial status of each link: a pipe's own (Open, Closed or CV), a
+/// pump's or valve's from [STATUS].
+fn link_states(net: &Network) -> Vec<LinkState> {
+    let keyed: HashMap<String, String> = net
+        .raw_lines("STATUS")
+        .filter_map(|t| Some((t.first()?.to_ascii_uppercase(), t.get(1)?.clone())))
+        .collect();
+    net.links
+        .iter()
+        .map(|l| {
+            let status = match l.kind {
+                LinkKind::Pipe => l.field(4),
+                _ => keyed
+                    .get(&l.id.to_ascii_uppercase())
+                    .map_or("", String::as_str),
+            };
+            if status.eq_ignore_ascii_case("closed") {
+                LinkState::Closed
+            } else if l.kind == LinkKind::Pipe && status.eq_ignore_ascii_case("cv") {
+                LinkState::CheckValve
+            } else {
+                LinkState::Open
+            }
+        })
+        .collect()
 }
 
 fn grow(b: Option<[f64; 4]>, [x, y]: [f64; 2]) -> [f64; 4] {
@@ -144,5 +187,43 @@ mod tests {
         assert!(!o.claim(egui::pos2(3.5, 2.5)));
         assert!(o.claim(egui::pos2(5.0, 3.0)));
         assert!(o.claim(egui::pos2(-50.0, 3.0)), "off-grid is always drawn");
+    }
+
+    /// A pipe's Initial Status is its own; a pump's or valve's is in
+    /// [STATUS], where only Closed matters (a pump's speed is open).
+    #[test]
+    fn links_are_open_closed_or_check_valves() {
+        let net = Network::from_inp(
+            "[JUNCTIONS]
+ J1 0
+ J2 0
+ J3 0
+[RESERVOIRS]
+ R1 10
+
+[PIPES]
+ P1 R1 J1 100 12 100 0 Open
+ P2 J1 J2 100 12 100 0 closed
+ P3 J2 J3 100 12 100 0 CV
+
+[PUMPS]
+ PU1 J1 J3 POWER 10
+ PU2 J2 J3 POWER 10
+[VALVES]
+ V1 J3 J1 12 PRV 30 0
+
+[STATUS]
+ pu1 Closed
+ PU2 1.2
+ V1 CLOSED
+[END]
+",
+        )
+        .unwrap();
+        use LinkState::*;
+        assert_eq!(
+            link_states(&net),
+            [Open, Closed, CheckValve, Closed, Open, Closed]
+        );
     }
 }
