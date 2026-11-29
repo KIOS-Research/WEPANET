@@ -7,7 +7,7 @@ use egui::{
 use eui_core::props::Element;
 use eui_core::{LinkKind, LinkVar, NodeKind};
 
-use crate::app::{DragSnap, EpanetApp, Tool};
+use crate::app::{Dialog, DragSnap, EpanetApp, Tool};
 use crate::geometry::{LinkState, Occupancy};
 use crate::style::{self, Legend};
 
@@ -885,8 +885,15 @@ fn handle_input(app: &mut EpanetApp, ui: &mut Ui, rect: Rect, response: &egui::R
         app.drag_vertex = None;
     }
 
-    // Right-click: end a link being drawn, or delete a vertex.
+    // Right-click: end a link being drawn, delete a vertex, or (on an empty
+    // spot with Select) open Map Display Settings.
     if response.secondary_clicked() {
+        if app.tool == Tool::Select
+            && let Some(p) = response.interact_pointer_pos()
+            && hit(app, rect, p).is_none()
+        {
+            app.dialog = Dialog::MapSettings;
+        }
         // Right-click ends the link being drawn at its last vertex, or stops
         // adding objects.
         match app.tool {
@@ -1801,6 +1808,38 @@ mod tests {
         assert!(!app.prefs.node_legend_visible);
         let t = frame(&mut app, &ctx, vec![]);
         assert!(!t.iter().any(|(s, _)| s.starts_with("Elevation (")));
+    }
+
+    /// A right-click on an empty spot of the map opens Map Display Settings;
+    /// on a node it does not.
+    #[test]
+    fn a_right_click_on_the_map_opens_its_display_settings() {
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        app.load_example("Net1", eui_core::examples::NET1);
+        app.dialog = Dialog::None;
+        for _ in 0..4 {
+            frame(&mut app, &ctx, vec![]);
+        }
+        let rect = app.export.map_rect.unwrap();
+        let right = |p, pressed| egui::Event::PointerButton {
+            pos: p,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let click = |app: &mut EpanetApp, p| {
+            frame(app, &ctx, vec![egui::Event::PointerMoved(p)]);
+            frame(app, &ctx, vec![right(p, true)]);
+            frame(app, &ctx, vec![right(p, false)]);
+        };
+        let node = app.net.node_index("10").unwrap();
+        let on_node = app.view.to_screen(rect, app.net.nodes[node].pos.unwrap());
+        click(&mut app, on_node);
+        assert_eq!(app.dialog, Dialog::None);
+        let empty = rect.center_bottom() - vec2(0.0, 30.0);
+        assert!(hit(&app, rect, empty).is_none());
+        click(&mut app, empty);
+        assert_eq!(app.dialog, Dialog::MapSettings);
     }
 
     /// A closed pipe is drawn dashed, and a pipe with a check valve gets
