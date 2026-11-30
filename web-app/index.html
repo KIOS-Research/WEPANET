@@ -7,8 +7,8 @@
   <meta name="description" content="Open-source water distribution network modeling in your browser. Runs locally, no account needed.">
   
 <script type="module">
-import init, * as bindings from '/epanet-ui-web-e2dd5cda9b530841.js';
-const wasm = await init({ module_or_path: '/epanet-ui-web-e2dd5cda9b530841_bg.wasm' });
+import init, * as bindings from '/epanet-ui-web-58df4aca90147de5.js';
+const wasm = await init({ module_or_path: '/epanet-ui-web-58df4aca90147de5_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -78,7 +78,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     async
     src="https://gc.zgo.at/count.js">
   </script>
-<link rel="modulepreload" href="/epanet-ui-web-e2dd5cda9b530841.js" crossorigin="anonymous" integrity="sha384-/qHBPG5bp15YvtYPWmH1htWbOOSvAsiFseVpWMqACFM+CAmUV4eGdJ/ZTCighGFK"><link rel="modulepreload" href="/snippets/eui-ui-82908884a5b4f409/inline0.js" crossorigin="anonymous" integrity="sha384-vENpzkqZbyB6gXe9nbNScDV32kLhQFsKEbAEu0acJDz4BM9DLPmZozi9d99C7Ozl"><link rel="modulepreload" href="/snippets/eui-ui-f449ccf9177b5721/inline0.js" crossorigin="anonymous" integrity="sha384-vENpzkqZbyB6gXe9nbNScDV32kLhQFsKEbAEu0acJDz4BM9DLPmZozi9d99C7Ozl"><link rel="modulepreload" href="/snippets/eui-ui-3e6d3411aa7a95b7/inline0.js" crossorigin="anonymous" integrity="sha384-vENpzkqZbyB6gXe9nbNScDV32kLhQFsKEbAEu0acJDz4BM9DLPmZozi9d99C7Ozl"><link rel="preload" href="/epanet-ui-web-e2dd5cda9b530841_bg.wasm" crossorigin="anonymous" integrity="sha384-UVhPOH2IAXtdawOw/SQad4ed9a9s/83ZaMdrjbLSxctsAB+CQh3O+gReapkDVEeO" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/epanet-ui-web-58df4aca90147de5.js" crossorigin="anonymous" integrity="sha384-riyJ5xQPriHmWu+OpRzloj5U6OzIyAoU+dsKBLz5r8t5ULMQsy7ZOeZMwxKL6i5+"><link rel="modulepreload" href="/snippets/eui-ui-3e6d3411aa7a95b7/inline0.js" crossorigin="anonymous" integrity="sha384-vENpzkqZbyB6gXe9nbNScDV32kLhQFsKEbAEu0acJDz4BM9DLPmZozi9d99C7Ozl"><link rel="modulepreload" href="/snippets/eui-ui-f449ccf9177b5721/inline0.js" crossorigin="anonymous" integrity="sha384-vENpzkqZbyB6gXe9nbNScDV32kLhQFsKEbAEu0acJDz4BM9DLPmZozi9d99C7Ozl"><link rel="modulepreload" href="/snippets/eui-ui-82908884a5b4f409/inline0.js" crossorigin="anonymous" integrity="sha384-vENpzkqZbyB6gXe9nbNScDV32kLhQFsKEbAEu0acJDz4BM9DLPmZozi9d99C7Ozl"><link rel="preload" href="/epanet-ui-web-58df4aca90147de5_bg.wasm" crossorigin="anonymous" integrity="sha384-ofVrb6zvjZ62sgHTpSwNxN148YosdTOcsiDBOMOA3P2I7LTMnVj8laKiuHcKq/zw" as="fetch" type="application/wasm"></head>
 <body>
   <div id="devbar">DEVELOPMENT VERSION: may be unstable. <a href="../">Open the stable version</a></div>
   <canvas id="epanet_ui_canvas"></canvas>
