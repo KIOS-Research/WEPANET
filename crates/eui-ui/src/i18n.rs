@@ -203,4 +203,82 @@ mod tests {
             );
         }
     }
+
+    /// The texts of `tr("…")` and `trf("…", …)` calls in `source`, outside
+    /// its tests.
+    fn tr_texts(source: &str) -> Vec<String> {
+        let code = source.split("#[cfg(test)]\nmod tests").next().unwrap_or("");
+        let mut out = Vec::new();
+        for call in ["tr(", "trf("] {
+            for (at, _) in code.match_indices(call) {
+                // a call of `tr`/`trf`, not of `…_tr(` or `.tr(`
+                let before = code[..at].chars().next_back();
+                if before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+                    continue;
+                }
+                // its text may start on the next line
+                let Some(rest) = code[at + call.len()..].trim_start().strip_prefix('"') else {
+                    continue;
+                };
+                let mut text = String::new();
+                let mut chars = rest.chars();
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => match chars.next() {
+                            Some('n') => text.push('\n'),
+                            Some(c) => text.push(c),
+                            None => break,
+                        },
+                        c => text.push(c),
+                    }
+                }
+                out.push(text);
+            }
+        }
+        out
+    }
+
+    /// Every text the code translates with `tr`/`trf` is in the language
+    /// files (which have the same keys).
+    #[test]
+    fn translated_texts_are_in_the_language_files() {
+        let table: HashMap<String, String> = serde_json::from_str(FILES[0].1).unwrap();
+        let mut missing = std::collections::BTreeSet::new();
+        let mut dirs = vec![std::path::PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src"
+        ))];
+        let mut files = 0;
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("i18n.rs")
+                {
+                    files += 1;
+                    let source = std::fs::read_to_string(&path).unwrap();
+                    for text in tr_texts(&source) {
+                        if !table.contains_key(&text) {
+                            let name = path.file_name().unwrap().to_string_lossy();
+                            missing.insert(format!("{name}: {text:?}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(files > 20, "the sources were not found");
+        assert!(
+            missing.is_empty(),
+            "not in lang/*.json:\n{}",
+            missing.into_iter().collect::<Vec<_>>().join("\n")
+        );
+    }
+
+    #[test]
+    fn tr_texts_are_read_from_the_code() {
+        let code = "a(tr(\"Open\"), tr(\n  \"Next line\"), tr(name), trf(\"{} \\\"x\\\"\", &[&1]), my_tr(\"no\"), x.tr(\"no\"));\n#[cfg(test)]\nmod tests { tr(\"test\") }";
+        assert_eq!(tr_texts(code), ["Open", "Next line", "{} \"x\""]);
+    }
 }

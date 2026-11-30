@@ -144,9 +144,15 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     };
     ui.set_width(250.0);
     if let Target::Species(_, sp) = &e.target {
-        ui.label(RichText::new(format!("{sp} at Node {} (EPANET-MSX)", node.id)).strong());
+        ui.label(
+            RichText::new(crate::i18n::trf(
+                "{} at Node {} (EPANET-MSX)",
+                &[&sp, &node.id],
+            ))
+            .strong(),
+        );
     } else {
-        ui.label(RichText::new(format!("Node {}", node.id)).strong());
+        ui.label(RichText::new(crate::i18n::trf("Node {}", &[&node.id])).strong());
     }
     ui.add_space(6.0);
     let msx_patterns = match &e.target {
@@ -158,11 +164,13 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
         .num_columns(2)
         .spacing([14.0, 10.0])
         .show(ui, |ui| {
-            ui.label("Source Strength");
+            ui.label(crate::i18n::tr("Source Strength"));
             ui.add(egui::TextEdit::singleline(&mut e.strength).desired_width(100.0))
-                .on_hover_text("Enter 0 or leave empty to remove the source");
+                .on_hover_text(crate::i18n::tr(
+                    "Enter 0 or leave empty to remove the source",
+                ));
             ui.end_row();
-            ui.label("Source Pattern");
+            ui.label(crate::i18n::tr("Source Pattern"));
             ui.horizontal(|ui| {
                 match &msx_patterns {
                     // the MSX file's own patterns
@@ -186,13 +194,13 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                         ui.add(egui::TextEdit::singleline(&mut e.pattern).desired_width(100.0));
                         pick_pattern = ui
                             .small_button("…")
-                            .on_hover_text("Select a time pattern")
+                            .on_hover_text(crate::i18n::tr("Select a time pattern"))
                             .clicked();
                     }
                 }
             });
             ui.end_row();
-            ui.label("Source Type");
+            ui.label(crate::i18n::tr("Source Type"));
             egui::ComboBox::from_id_salt("source_type")
                 .selected_text(TYPES[e.kind].1)
                 .width(130.0)
@@ -211,14 +219,14 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     let mut close = false;
     ui.horizontal(|ui| {
         if ui
-            .add_sized([70.0, 26.0], egui::Button::new("Help"))
+            .add_sized([76.0, 26.0], egui::Button::new(crate::i18n::tr("Help")))
             .clicked()
         {
             crate::help::open(ui.ctx(), "Source Quality");
         }
         ui.add_space(10.0);
         if ui
-            .add_sized([70.0, 26.0], egui::Button::new("OK"))
+            .add_sized([76.0, 26.0], egui::Button::new(crate::i18n::tr("OK")))
             .clicked()
         {
             match apply(app, &e) {
@@ -227,7 +235,7 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             }
         }
         if ui
-            .add_sized([70.0, 26.0], egui::Button::new("Cancel"))
+            .add_sized([76.0, 26.0], egui::Button::new(crate::i18n::tr("Cancel")))
             .clicked()
         {
             close = true;

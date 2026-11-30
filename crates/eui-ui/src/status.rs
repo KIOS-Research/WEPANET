@@ -46,7 +46,7 @@ pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
             ui.horizontal_centered(|ui| {
                 ui.allocate_ui(vec2(120.0, ui.available_height()), |ui| {
                     crate::widgets::checkbox(ui, &mut app.prefs.auto_length, "Auto-Length")
-                        .on_hover_text("Compute pipe lengths from map coordinates when nodes move");
+                        .on_hover_text(crate::i18n::tr("Compute pipe lengths from map coordinates when nodes move"));
                 });
                 let (r, _) =
                     ui.allocate_exact_size(vec2(1.0, ui.available_height()), Sense::hover());

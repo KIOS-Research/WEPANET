@@ -817,7 +817,7 @@ pub fn theme_title(app: &EpanetApp, layer: Layer) -> String {
         Classified::Node(t) => app.node_theme_units(t),
         Classified::Link(t) => app.link_theme_units(t),
     };
-    let name = theme_name(app, t);
+    let name = crate::i18n::tr(&theme_name(app, t)).to_string();
     if u.is_empty() {
         name
     } else {

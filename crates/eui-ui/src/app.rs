@@ -1432,7 +1432,10 @@ impl EpanetApp {
         }
         self.select(Some(Element::Link(i)));
         self.cancel_link();
-        self.status = format!("Added {} {}", kind.label(), self.net.links[i].id);
+        self.status = crate::i18n::trf(
+            "Added {} {}",
+            &[&crate::i18n::tr(kind.label()), &self.net.links[i].id],
+        );
     }
 
     /// Ends the link being drawn at its last vertex, with a new junction
@@ -1456,10 +1459,10 @@ impl EpanetApp {
         self.view_mode = ViewMode::Map;
         self.status = match tool {
             Tool::Select => String::new(),
-            Tool::AddNode(k) => format!("Click on the map to add a {} node (Esc to stop)", k.label()),
-            Tool::AddLink(k) => format!("Click the start node, then the end node of the new {} (Esc to stop)", k.label().to_lowercase()),
-            Tool::Reshape => "Drag a vertex to move it, click the link to add one, right-click a vertex to delete it".into(),
-            Tool::AddLabel => "Click on the map to place a label (Esc to stop)".into(),
+            Tool::AddNode(k) => crate::i18n::trf("Click on the map to add a {} node (Esc to stop)", &[&crate::i18n::tr(k.label())]),
+            Tool::AddLink(k) => crate::i18n::trf("Click the start node, then the end node of the new {} (Esc to stop)", &[&crate::i18n::tr(k.label()).to_lowercase()]),
+            Tool::Reshape => crate::i18n::tr("Drag a vertex to move it, click the link to add one, right-click a vertex to delete it").into(),
+            Tool::AddLabel => crate::i18n::tr("Click on the map to place a label (Esc to stop)").into(),
             Tool::Identify => "Click on the map to see the features of the map layers there (Esc to stop)".into(),
             Tool::Region => "Click the corners of a polygon, or drag a rectangle, around the objects to select (Esc to stop)".into(),
         };

@@ -513,14 +513,20 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
 
     // Confirmation of unit / formula changes
     if let Some(msg) = e.confirm.clone() {
-        ui.label(RichText::new("Confirm Setup Actions").strong().size(15.0));
+        ui.label(
+            RichText::new(crate::i18n::tr("Confirm Setup Actions"))
+                .strong()
+                .size(15.0),
+        );
         ui.add_space(8.0);
         ui.label(&msg);
         let formula_changed = !e.options[2].eq_ignore_ascii_case(&e.old[2]);
         if formula_changed {
             let cm = e.old[2] == "C-M" || e.options[2] == "C-M";
             ui.add_space(8.0);
-            ui.label("Select how pipe roughness should be changed:");
+            ui.label(crate::i18n::tr(
+                "Select how pipe roughness should be changed:",
+            ));
             if !cm {
                 crate::widgets::radio_value(
                     ui,
@@ -648,9 +654,9 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             ui.label(HINTS[e.page]);
         });
     ui.add_space(10.0);
-    ui.label(format!(
+    ui.label(crate::i18n::trf(
         "Unit System (determined by Flow Units):  {}",
-        if is_si(&e.options[0]) { "SI" } else { "US" }
+        &[&if is_si(&e.options[0]) { "SI" } else { "US" }],
     ));
     ui.add_space(6.0);
     crate::widgets::checkbox(
@@ -665,7 +671,7 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     let (mut close, mut ok) = (false, false);
     ui.horizontal(|ui| {
         if ui
-            .add_sized([96.0, 30.0], egui::Button::new("Help"))
+            .add_sized([96.0, 30.0], egui::Button::new(crate::i18n::tr("Help")))
             .clicked()
         {
             crate::help::open(&ctx, "Project Setup");
@@ -673,10 +679,10 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
             close = ui
-                .add_sized([96.0, 30.0], egui::Button::new("Cancel"))
+                .add_sized([96.0, 30.0], egui::Button::new(crate::i18n::tr("Cancel")))
                 .clicked();
             ok = ui
-                .add_sized([96.0, 30.0], egui::Button::new("OK"))
+                .add_sized([96.0, 30.0], egui::Button::new(crate::i18n::tr("OK")))
                 .clicked();
         });
     });

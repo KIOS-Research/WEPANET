@@ -254,7 +254,11 @@ fn status_bar(app: &mut EpanetApp, ui: &mut Ui) {
                 });
                 if has_model {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let label = if on { "Turn Off" } else { "Turn On" };
+                        let label = if on {
+                            crate::i18n::tr("Turn Off")
+                        } else {
+                            crate::i18n::tr("Turn On")
+                        };
                         if ui.button(label).clicked() {
                             app.msx.enabled = !on;
                             app.mark_results_stale();
@@ -427,7 +431,7 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             // the Data Category list
             ui.vertical(|ui| {
                 ui.set_width(150.0);
-                ui.label(RichText::new("Data Category").strong());
+                ui.label(RichText::new(crate::i18n::tr("Data Category")).strong());
                 ui.add_space(4.0);
                 for page in pages() {
                     if ui
@@ -539,8 +543,10 @@ fn general_page(app: &mut EpanetApp, ui: &mut Ui) {
     };
     let model = w.model();
     ui.label(
-        RichText::new("Multi-species water quality (EPANET-MSX 2.0)")
-            .font(crate::fonts::bold(14.0)),
+        RichText::new(crate::i18n::tr(
+            "Multi-species water quality (EPANET-MSX 2.0)",
+        ))
+        .font(crate::fonts::bold(14.0)),
     );
     ui.add_space(4.0);
     ui.label(
@@ -557,10 +563,10 @@ fn general_page(app: &mut EpanetApp, ui: &mut Ui) {
         .num_columns(2)
         .spacing([12.0, 6.0])
         .show(ui, |ui| {
-            ui.label("File");
+            ui.label(crate::i18n::tr("File"));
             ui.label(&w.name);
             ui.end_row();
-            ui.label("Title");
+            ui.label(crate::i18n::tr("Title"));
             let key = egui::Id::new("msx_title");
             let mut buf: String = ui
                 .data_mut(|d| d.get_temp(key))
@@ -575,7 +581,7 @@ fn general_page(app: &mut EpanetApp, ui: &mut Ui) {
                 ui.data_mut(|d| d.insert_temp(key, buf));
             }
             ui.end_row();
-            ui.label("Species");
+            ui.label(crate::i18n::tr("Species"));
             ui.label(if model.species.is_empty() {
                 "none yet".to_string()
             } else {
@@ -602,15 +608,17 @@ fn general_page(app: &mut EpanetApp, ui: &mut Ui) {
     ui.add_space(12.0);
     ui.horizontal(|ui| {
         if ui
-            .button("Start from a Template")
-            .on_hover_text("A single species, chlorine, decaying in the water")
+            .button(crate::i18n::tr("Start from a Template"))
+            .on_hover_text(crate::i18n::tr(
+                "A single species, chlorine, decaying in the water",
+            ))
             .clicked()
             && let Some(w) = &mut app.msx.work
         {
             w.text = TEMPLATE.to_string();
             app.msx.draft = None;
         }
-        if ui.button("Edit as Text…").clicked() {
+        if ui.button(crate::i18n::tr("Edit as Text…")).clicked() {
             app.msx.edit = Some(w.text.clone());
         }
     });
@@ -874,8 +882,8 @@ fn text_editor(app: &mut EpanetApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             let species = MsxModel::parse(text).species.len();
             ui.label(RichText::new(format!("{species} species")).weak());
-            apply = ui.button("Apply").clicked();
-            cancel = ui.button("Cancel").clicked();
+            apply = ui.button(crate::i18n::tr("Apply")).clicked();
+            cancel = ui.button(crate::i18n::tr("Cancel")).clicked();
         });
     }
     if apply && let Some(text) = app.msx.edit.take() {

@@ -44,7 +44,7 @@ pub fn message(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     });
     ui.add_space(20.0);
     ui.vertical_centered(|ui| {
-        ui.add_sized([96.0, 30.0], egui::Button::new("OK"))
+        ui.add_sized([96.0, 30.0], egui::Button::new(crate::i18n::tr("OK")))
             .clicked()
     })
     .inner
@@ -164,7 +164,7 @@ pub fn elevations(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             ui.label(format!("{n} junctions"));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Get Elevations").clicked() {
+                if ui.button(crate::i18n::tr("Get Elevations")).clicked() {
                     app.plugins.elev_error = None;
                     match locate_junctions(app) {
                         Ok(points) => {
@@ -182,7 +182,7 @@ pub fn elevations(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                         Err(e) => app.plugins.elev_error = Some(e),
                     }
                 }
-                if ui.button("Close").clicked() {
+                if ui.button(crate::i18n::tr("Close")).clicked() {
                     close = true;
                 }
             });
@@ -194,10 +194,10 @@ pub fn elevations(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             let done = job.meters.iter().filter(|m| m.is_some()).count();
             if let Some(e) = &job.error {
                 ui.label(
-                    RichText::new(format!("Failed: {e}"))
+                    RichText::new(crate::i18n::trf("Failed: {}", &[e]))
                         .color(Color32::from_rgb(0xc0, 0x39, 0x2b)),
                 );
-                if ui.button("Close").clicked() {
+                if ui.button(crate::i18n::tr("Close")).clicked() {
                     app.plugins.elev = None;
                     close = true;
                 }
@@ -206,7 +206,7 @@ pub fn elevations(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                     egui::ProgressBar::new(done as f32 / job.meters.len().max(1) as f32)
                         .text(format!("{done} of {}", job.meters.len())),
                 );
-                if ui.button("Cancel").clicked() {
+                if ui.button(crate::i18n::tr("Cancel")).clicked() {
                     app.plugins.elev = None;
                     app.status = "Elevations cancelled".into();
                     close = true;
@@ -437,10 +437,13 @@ pub fn curve(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             .num_columns(3)
             .spacing([10.0, 8.0])
             .show(ui, |ui| {
-                ui.label("Junction");
+                ui.label(crate::i18n::tr("Junction"));
                 ui.add(egui::TextEdit::singleline(&mut c.node).desired_width(90.0));
                 if ui
-                    .add_enabled(selected.is_some(), egui::Button::new("Use selected"))
+                    .add_enabled(
+                        selected.is_some(),
+                        egui::Button::new(crate::i18n::tr("Use selected")),
+                    )
                     .clicked()
                     && let Some(id) = &selected
                 {
@@ -457,7 +460,7 @@ pub fn curve(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                     ui.label(&flow_u);
                     ui.end_row();
                 }
-                ui.label("Time of day");
+                ui.label(crate::i18n::tr("Time of day"));
                 egui::ComboBox::from_id_salt("ff_curve_hour")
                     .selected_text(analysis::clock_time(c.hour * 3600))
                     .width(90.0)
@@ -478,12 +481,12 @@ pub fn curve(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                     .desired_width(240.0)
                     .text(format!("Run {} of {}", job.k + 1, job.flows.len())),
             );
-            if ui.button("Cancel").clicked() {
+            if ui.button(crate::i18n::tr("Cancel")).clicked() {
                 c.job = None;
             }
         } else {
-            run = ui.button("Run").clicked();
-            close = ui.button("Close").clicked();
+            run = ui.button(crate::i18n::tr("Run")).clicked();
+            close = ui.button(crate::i18n::tr("Close")).clicked();
         }
     });
     if run {

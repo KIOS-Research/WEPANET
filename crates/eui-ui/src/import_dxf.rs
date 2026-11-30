@@ -190,7 +190,7 @@ fn pipe_options(ui: &mut Ui, s: &mut DxfImport) {
                 }
             });
     });
-    wizard::option_row(ui, "Node Snap Tolerance", 30.0, |ui| {
+    wizard::option_row(ui, crate::i18n::tr("Node Snap Tolerance"), 30.0, |ui| {
         ui.add(
             egui::TextEdit::singleline(&mut s.snap)
                 .desired_width(150.0)

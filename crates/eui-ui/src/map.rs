@@ -1022,11 +1022,11 @@ fn hover_tooltip(app: &EpanetApp, response: &egui::Response, sel: Element) {
     let text = match sel {
         Element::Node(i) => {
             let n = &app.net.nodes[i];
-            let mut t = format!("{} {}", n.kind.label(), n.id);
+            let mut t = format!("{} {}", crate::i18n::tr(n.kind.label()), n.id);
             if let Some(v) = app.node_theme_value(i) {
                 t += &format!(
                     "\n{}: {} {}",
-                    app.node_theme_name(app.prefs.node_theme),
+                    crate::i18n::tr(&app.node_theme_name(app.prefs.node_theme)),
                     style::fmt_value(v),
                     app.node_theme_units(app.prefs.node_theme)
                 );
@@ -1035,11 +1035,17 @@ fn hover_tooltip(app: &EpanetApp, response: &egui::Response, sel: Element) {
         }
         Element::Link(i) => {
             let l = &app.net.links[i];
-            let mut t = format!("{} {}  ({} → {})", l.kind.label(), l.id, l.from, l.to);
+            let mut t = format!(
+                "{} {}  ({} → {})",
+                crate::i18n::tr(l.kind.label()),
+                l.id,
+                l.from,
+                l.to
+            );
             if let Some(v) = app.link_theme_value(i) {
                 t += &format!(
                     "\n{}: {} {}",
-                    app.link_theme_name(app.prefs.link_theme),
+                    crate::i18n::tr(&app.link_theme_name(app.prefs.link_theme)),
                     style::fmt_value(v),
                     app.link_theme_units(app.prefs.link_theme)
                 );
@@ -1297,7 +1303,10 @@ fn draw_legends(app: &mut EpanetApp, ui: &mut Ui, rect: Rect, node: Legend, link
             }
         } else if nt != crate::style::NodeTheme::None && (!nt.is_result() || app.results.is_some())
         {
-            let title = titled(app.node_theme_name(nt), app.node_theme_units(nt));
+            let title = titled(
+                crate::i18n::tr(&app.node_theme_name(nt)).to_string(),
+                app.node_theme_units(nt),
+            );
             items.push((theme_legend(title, &node, true), true));
         }
     }
@@ -1313,7 +1322,10 @@ fn draw_legends(app: &mut EpanetApp, ui: &mut Ui, rect: Rect, node: Legend, link
             }
         } else if lt != crate::style::LinkTheme::None && (!lt.is_result() || app.results.is_some())
         {
-            let title = titled(app.link_theme_name(lt), app.link_theme_units(lt));
+            let title = titled(
+                crate::i18n::tr(&app.link_theme_name(lt)).to_string(),
+                app.link_theme_units(lt),
+            );
             items.push((theme_legend(title, &link, false), false));
         }
     }

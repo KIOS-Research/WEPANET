@@ -762,7 +762,7 @@ pub fn draw(app: &mut EpanetApp, ui: &Ui, painter: &egui::Painter, rect: Rect, m
                 egui::Id::new("basemap_error_close"),
                 egui::Sense::click(),
             )
-            .on_hover_text("Unload the basemap");
+            .on_hover_text(crate::i18n::tr("Unload the basemap"));
         if resp.hovered() {
             painter.rect_filled(x, 3.0, red.gamma_multiply(0.15));
         }
@@ -1158,7 +1158,9 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                         }
                     });
                 if globe_button(ui)
-                    .on_hover_text("Select CRS (Coordinate Reference System Selector)")
+                    .on_hover_text(crate::i18n::tr(
+                        "Select CRS (Coordinate Reference System Selector)",
+                    ))
                     .clicked()
                 {
                     *selector = Some(CrsSelector::new(edit).for_network(bounds, &recent));
@@ -1166,7 +1168,7 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label("CRS Units");
+                ui.label(crate::i18n::tr("CRS Units"));
                 egui::ComboBox::from_id_salt("basemap_units")
                     .selected_text(UNITS[*units])
                     .width(130.0)
@@ -1642,7 +1644,7 @@ pub(crate) fn crs_selector(
                     .inner_margin(egui::Margin::symmetric(14, 8))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.label("Select the coordinate system the network's coordinates are in.");
+                        ui.label(crate::i18n::tr("Select the coordinate system the network's coordinates are in."));
                         ui.add_space(6.0);
                         egui::ComboBox::from_id_salt("crs_kind")
                             .selected_text(if sel.custom {
@@ -1652,8 +1654,8 @@ pub(crate) fn crs_selector(
                             })
                             .width(ui.available_width() - 8.0)
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut sel.custom, false, "Predefined CRS");
-                                ui.selectable_value(&mut sel.custom, true, "Custom CRS");
+                                ui.selectable_value(&mut sel.custom, false, crate::i18n::tr("Predefined CRS"));
+                                ui.selectable_value(&mut sel.custom, true, crate::i18n::tr("Custom CRS"));
                             });
                         ui.add_space(6.0);
                         let mut ok = false;
@@ -1680,7 +1682,7 @@ pub(crate) fn crs_selector(
                             }
                         } else {
                             ui.horizontal(|ui| {
-                                ui.label("Filter");
+                                ui.label(crate::i18n::tr("Filter"));
                                 ui.add(
                                     egui::TextEdit::singleline(&mut sel.filter)
                                         .hint_text(
@@ -1717,7 +1719,7 @@ pub(crate) fn crs_selector(
                             let all = crs_list();
                             ui.add_space(6.0);
                             ui.label(
-                                RichText::new("Recently Used Coordinate Reference Systems")
+                                RichText::new(crate::i18n::tr("Recently Used Coordinate Reference Systems"))
                                     .strong(),
                             );
                             let used: Vec<&CrsEntry> = recent
@@ -1738,7 +1740,7 @@ pub(crate) fn crs_selector(
                             let rows: Vec<&CrsEntry> = all.iter().filter(|e| matches(e)).collect();
                             ui.horizontal(|ui| {
                                 ui.label(
-                                    RichText::new("Predefined Coordinate Reference Systems")
+                                    RichText::new(crate::i18n::tr("Predefined Coordinate Reference Systems"))
                                         .strong(),
                                 );
                                 ui.label(RichText::new(format!("({})", rows.len())).weak());
@@ -1786,7 +1788,7 @@ pub(crate) fn crs_selector(
                                         }
                                         _ => {
                                             ui.label(
-                                                RichText::new("No coordinate system selected")
+                                                RichText::new(crate::i18n::tr("No coordinate system selected"))
                                                     .weak(),
                                             );
                                         }
@@ -1800,14 +1802,14 @@ pub(crate) fn crs_selector(
                             sel.selected.map(|c| c.to_string())
                         };
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Help").clicked() {
+                            if ui.button(crate::i18n::tr("Help")).clicked() {
                                 crate::help::open(ui.ctx(), "Using a Basemap");
                             }
-                            if ui.button("Cancel").clicked() {
+                            if ui.button(crate::i18n::tr("Cancel")).clicked() {
                                 result = Some(None);
                             }
                             if ui
-                                .add_enabled(chosen.is_some(), egui::Button::new("OK"))
+                                .add_enabled(chosen.is_some(), egui::Button::new(crate::i18n::tr("OK")))
                                 .clicked()
                             {
                                 ok = true;
@@ -2000,7 +2002,7 @@ pub fn georef_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     };
     ui.set_width(380.0);
     ui.label(RichText::new(&img.name).strong());
-    ui.label("Georeference the basemap using:");
+    ui.label(crate::i18n::tr("Georeference the basemap using:"));
     for (k, name) in [
         "control points + distance",
         "scaling factor + lower left",
@@ -2042,7 +2044,7 @@ pub fn georef_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 && ui
                     .add_enabled(
                         num(&g.distance).is_some_and(|d| d > 0.0),
-                        egui::Button::new("Next"),
+                        egui::Button::new(crate::i18n::tr("Next")),
                     )
                     .clicked()
             {
@@ -2062,7 +2064,8 @@ pub fn georef_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             });
             if matches!(g.step, 0 | 1 | 3) {
                 ui.label(
-                    RichText::new("Click the point on the map…").color(crate::widgets::ACCENT),
+                    RichText::new(crate::i18n::tr("Click the point on the map…"))
+                        .color(crate::widgets::ACCENT),
                 );
             }
         }
@@ -2070,19 +2073,19 @@ pub fn georef_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             egui::Grid::new("georef_scale")
                 .num_columns(2)
                 .show(ui, |ui| {
-                    ui.label("World / Pixel");
+                    ui.label(crate::i18n::tr("World / Pixel"));
                     ui.add(egui::TextEdit::singleline(&mut g.scale).desired_width(120.0));
                     ui.end_row();
-                    ui.label("Lower Left X");
+                    ui.label(crate::i18n::tr("Lower Left X"));
                     ui.add(egui::TextEdit::singleline(&mut g.llx).desired_width(120.0));
                     ui.end_row();
-                    ui.label("Lower Left Y");
+                    ui.label(crate::i18n::tr("Lower Left Y"));
                     ui.add(egui::TextEdit::singleline(&mut g.lly).desired_width(120.0));
                     ui.end_row();
                 });
         }
         _ => {
-            if ui.button("Load a World File…").clicked() {
+            if ui.button(crate::i18n::tr("Load a World File…")).clicked() {
                 crate::io::open_file(
                     &app.basemap.world_inbox.0,
                     &ctx,
@@ -2090,7 +2093,12 @@ pub fn georef_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                     &["pgw", "jgw", "wld", "tfw", "pngw", "jpgw"],
                 );
             }
-            ui.label(RichText::new("A .pgw, .jgw or .wld file beside the image.").weak());
+            ui.label(
+                RichText::new(crate::i18n::tr(
+                    "A .pgw, .jgw or .wld file beside the image.",
+                ))
+                .weak(),
+            );
         }
     }
     ui.separator();
@@ -2105,10 +2113,10 @@ pub fn georef_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     ui.add_space(6.0);
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button("Help").clicked() {
+        if ui.button(crate::i18n::tr("Help")).clicked() {
             crate::help::open(&ctx, "Using a Basemap");
         }
-        if ui.button("Apply").clicked() {
+        if ui.button(crate::i18n::tr("Apply")).clicked() {
             match g.method {
                 0 => match (g.points, num(&g.distance), num(&g.x), num(&g.y)) {
                     ([Some(p1), Some(p2), Some(p3)], Some(d), Some(x), Some(y)) if d > 0.0 => {
@@ -2142,10 +2150,10 @@ pub fn georef_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 _ => {}
             }
         }
-        if ui.button("OK").clicked() {
+        if ui.button(crate::i18n::tr("OK")).clicked() {
             close = true;
         }
-        if ui.button("Cancel").clicked() {
+        if ui.button(crate::i18n::tr("Cancel")).clicked() {
             img.bounds = g.original;
             close = true;
         }
@@ -2206,10 +2214,18 @@ pub fn align_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     ui.set_width(340.0);
     crate::widgets::checkbox(ui, &mut a.drag, "Drag basemap with mouse");
     ui.add_enabled_ui(a.drag, |ui| {
-        ui.label(RichText::new("Drag the map to move the basemap under the network.").weak());
+        ui.label(
+            RichText::new(crate::i18n::tr(
+                "Drag the map to move the basemap under the network.",
+            ))
+            .weak(),
+        );
     });
     ui.add_space(6.0);
-    ui.label(format!("Scale basemap: {:+.0} %", a.scale));
+    ui.label(crate::i18n::trf(
+        "Scale basemap: {} %",
+        &[&format!("{:+.0}", a.scale)],
+    ));
     let mut scale = a.scale as f64;
     let changed =
         crate::widgets::slider(ui, true, &mut scale, -50.0..=100.0, false, Some(1.0)).changed();
@@ -2226,10 +2242,10 @@ pub fn align_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     ui.add_space(8.0);
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button("Accept").clicked() {
+        if ui.button(crate::i18n::tr("Accept")).clicked() {
             close = true;
         }
-        if ui.button("Cancel").clicked() {
+        if ui.button(crate::i18n::tr("Cancel")).clicked() {
             img.bounds = a.original;
             close = true;
         }

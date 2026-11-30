@@ -499,6 +499,6 @@ fn item(
     if enabled {
         resp
     } else {
-        resp.on_hover_text("Not available yet")
+        resp.on_hover_text(crate::i18n::tr("Not available yet"))
     }
 }

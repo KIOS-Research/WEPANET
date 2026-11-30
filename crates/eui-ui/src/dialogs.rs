@@ -377,7 +377,11 @@ pub(crate) fn title_bar(
         let title_area = Rect::from_min_max(bar.min, pos2(m.left(), bar.bottom()));
         let title_click = ui.interact(title_area, ui.id().with("title_bar"), Sense::click());
         clicks.maximize = resp
-            .on_hover_text(if maximized { "Restore" } else { "Maximize" })
+            .on_hover_text(if maximized {
+                crate::i18n::tr("Restore")
+            } else {
+                crate::i18n::tr("Maximize")
+            })
             .clicked()
             || title_click.double_clicked();
     }
@@ -396,7 +400,7 @@ pub(crate) fn title_bar(
             .line_segment([c + vec2(-5.0, -5.0), c + vec2(5.0, 5.0)], s);
         ui.painter()
             .line_segment([c + vec2(5.0, -5.0), c + vec2(-5.0, 5.0)], s);
-        clicks.close = resp.on_hover_text("Close").clicked();
+        clicks.close = resp.on_hover_text(crate::i18n::tr("Close")).clicked();
     }
     clicks
 }
@@ -704,15 +708,20 @@ fn preferences(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             desktop,
             crate::widgets::Checkbox::new(&mut p.open_last, "Open Last File at Start"),
         )
-        .on_disabled_hover_text("Browsers cannot reopen files by themselves");
+        .on_disabled_hover_text(crate::i18n::tr(
+            "Browsers cannot reopen files by themselves",
+        ));
         ui.add_enabled(
             desktop,
             crate::widgets::Checkbox::new(&mut p.auto_backup, "Automatic Backup File"),
         )
-        .on_hover_text("Keep the previous version as a .bak file when saving")
-        .on_disabled_hover_text("Not available in the browser");
-        crate::widgets::checkbox(ui, &mut p.blue_theme, "Change Color Theme")
-            .on_hover_text("Blue instead of gray menus and panel headers");
+        .on_hover_text(crate::i18n::tr(
+            "Keep the previous version as a .bak file when saving",
+        ))
+        .on_disabled_hover_text(crate::i18n::tr("Not available in the browser"));
+        crate::widgets::checkbox(ui, &mut p.blue_theme, "Change Color Theme").on_hover_text(
+            crate::i18n::tr("Blue instead of gray menus and panel headers"),
+        );
         if crate::widgets::checkbox(ui, &mut p.dark, "Dark Mode").changed() {
             app.apply_theme(&ctx);
         }
@@ -1125,7 +1134,7 @@ fn map_settings_page(app: &mut EpanetApp, ui: &mut Ui, page: usize) {
                 sample(ui, true, p.node_size);
             });
             crate::widgets::checkbox(ui, &mut p.node_proportional, "Proportional To Value")
-                .on_hover_text("Larger nodes for higher legend intervals");
+                .on_hover_text(crate::i18n::tr("Larger nodes for higher legend intervals"));
             crate::widgets::checkbox(ui, &mut p.node_border, "Display Border");
         }
         1 => {
@@ -1134,7 +1143,7 @@ fn map_settings_page(app: &mut EpanetApp, ui: &mut Ui, page: usize) {
                 sample(ui, false, p.link_width);
             });
             crate::widgets::checkbox(ui, &mut p.link_proportional, "Proportional To Value")
-                .on_hover_text("Wider links for higher legend intervals");
+                .on_hover_text(crate::i18n::tr("Wider links for higher legend intervals"));
             crate::widgets::checkbox(ui, &mut p.link_border, "Display Border");
         }
         2 => {
@@ -1151,7 +1160,9 @@ fn map_settings_page(app: &mut EpanetApp, ui: &mut Ui, page: usize) {
                 spin(ui, &mut p.label_zoom, 0..=10)
             })
             .response
-            .on_hover_text("Zoom In steps past the full extent before labels appear");
+            .on_hover_text(crate::i18n::tr(
+                "Zoom In steps past the full extent before labels appear",
+            ));
         }
         3 => {
             crate::widgets::checkbox(ui, &mut p.show_arrows, "Show direction arrows");
@@ -1162,7 +1173,9 @@ fn map_settings_page(app: &mut EpanetApp, ui: &mut Ui, page: usize) {
                 spin(ui, &mut p.arrow_zoom, 0..=10)
             })
             .response
-            .on_hover_text("Zoom In steps past the full extent before arrows appear");
+            .on_hover_text(crate::i18n::tr(
+                "Zoom In steps past the full extent before arrows appear",
+            ));
         }
         _ => {
             ui.spacing_mut().item_spacing.y = 6.0;
@@ -1343,11 +1356,12 @@ fn color_bar(ui: &mut Ui, colors: &[Color32; 5], size: egui::Vec2) -> (Rect, Opt
 /// framing the legend.
 fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
     let ctx = ui.ctx().clone();
-    let title = if nodes {
+    let title = crate::i18n::tr(&if nodes {
         app.node_theme_name(app.prefs.node_theme)
     } else {
         app.link_theme_name(app.prefs.link_theme)
-    };
+    })
+    .to_string();
     let range = theme_range(app, nodes);
     let red = Color32::from_rgb(0xc0, 0x39, 0x2b);
     let e = &mut app.legend_edit;
@@ -1363,10 +1377,10 @@ fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
                 .num_columns(2)
                 .spacing([20.0, 12.0])
                 .show(ui, |ui| {
-                    ui.label("Minimum");
+                    ui.label(crate::i18n::tr("Minimum"));
                     ui.add(egui::TextEdit::singleline(&mut e.min).desired_width(110.0));
                     ui.end_row();
-                    ui.label("Maximum");
+                    ui.label(crate::i18n::tr("Maximum"));
                     ui.add(egui::TextEdit::singleline(&mut e.max).desired_width(110.0));
                     ui.end_row();
                 });
@@ -1449,10 +1463,29 @@ fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
                 ui.vertical(|ui| {
                     ui.add_space(22.0);
                     ui.spacing_mut().item_spacing.y = 10.0;
-                    let w = [130.0, 28.0];
+                    // wide enough for the longer label, in any language
+                    let font = egui::TextStyle::Button.resolve(ui.style());
+                    let text_w = ["Color Palette", "Reverse Colors"]
+                        .map(|t| {
+                            let t = crate::i18n::tr(t).to_string();
+                            ui.fonts_mut(|f| {
+                                f.layout_no_wrap(t, font.clone(), Color32::WHITE).size().x
+                            })
+                        })
+                        .into_iter()
+                        .fold(0.0, f32::max);
+                    let w = [
+                        (text_w + 2.0 * ui.spacing().button_padding.x).max(130.0),
+                        28.0,
+                    ];
                     if ui
-                        .add_enabled(range.is_some(), egui::Button::new("Interval Scale"))
-                        .on_disabled_hover_text("The theme has no values (run an analysis first)")
+                        .add_enabled(
+                            range.is_some(),
+                            egui::Button::new(crate::i18n::tr("Interval Scale")),
+                        )
+                        .on_disabled_hover_text(crate::i18n::tr(
+                            "The theme has no values (run an analysis first)",
+                        ))
                         .clicked()
                         && let Some((lo, hi)) = range
                     {
@@ -1462,13 +1495,13 @@ fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
                         e.page = 1;
                     }
                     if ui
-                        .add_sized(w, egui::Button::new("Color Palette"))
+                        .add_sized(w, egui::Button::new(crate::i18n::tr("Color Palette")))
                         .clicked()
                     {
                         e.page = 2;
                     }
                     if ui
-                        .add_sized(w, egui::Button::new("Reverse Colors"))
+                        .add_sized(w, egui::Button::new(crate::i18n::tr("Reverse Colors")))
                         .clicked()
                     {
                         e.colors.reverse();
@@ -1489,13 +1522,13 @@ fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
                         &mut e.colors[k],
                         egui::widgets::color_picker::Alpha::Opaque,
                     );
-                    if ui.button("Done").clicked() {
+                    if ui.button(crate::i18n::tr("Done")).clicked() {
                         ctx.data_mut(|d| d.remove::<usize>(pick_id));
                     }
                 });
             }
             ui.add_space(10.0);
-            ui.label("Click on a color to change it.");
+            ui.label(crate::i18n::tr("Click on a color to change it."));
             if let Some(err) = &e.error {
                 ui.label(RichText::new(err).color(red));
             }
@@ -1550,10 +1583,12 @@ fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
 
 fn units(app: &EpanetApp, ui: &mut Ui) -> bool {
     let si = app.net.is_si();
-    ui.label(format!(
+    ui.label(crate::i18n::trf(
         "This project uses {} units (flow in {}).",
-        if si { "SI (metric)" } else { "US customary" },
-        app.net.flow_units()
+        &[
+            &crate::i18n::tr(if si { "SI (metric)" } else { "US customary" }),
+            &app.net.flow_units(),
+        ],
     ));
     ui.add_space(4.0);
     egui::Grid::new("units")
@@ -1561,7 +1596,7 @@ fn units(app: &EpanetApp, ui: &mut Ui) -> bool {
         .num_columns(3)
         .spacing([16.0, 4.0])
         .show(ui, |ui| {
-            ui.strong("Parameter");
+            ui.strong(crate::i18n::tr("Parameter"));
             ui.strong("US Customary");
             ui.strong("SI Metric");
             ui.end_row();
@@ -1599,14 +1634,19 @@ fn error_codes(ui: &mut Ui) -> bool {
     let id = egui::Id::new("error_codes_search");
     let mut search: String = ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
     ui.horizontal(|ui| {
-        ui.label("Search");
+        ui.label(crate::i18n::tr("Search"));
         ui.add(
             egui::TextEdit::singleline(&mut search)
                 .hint_text("Error number, e.g. 200")
                 .desired_width(220.0),
         )
         .request_focus();
-        if !search.is_empty() && ui.small_button("✖").on_hover_text("Clear").clicked() {
+        if !search.is_empty()
+            && ui
+                .small_button("✖")
+                .on_hover_text(crate::i18n::tr("Clear"))
+                .clicked()
+        {
             search.clear();
         }
     });
@@ -1746,7 +1786,10 @@ fn about(ui: &mut Ui) -> bool {
                         );
                     });
                     ui.add_space(10.0);
-                    ui.label(format!("WEPANET Version {}", env!("CARGO_PKG_VERSION")));
+                    ui.label(crate::i18n::trf(
+                        "WEPANET Version {}",
+                        &[&env!("CARGO_PKG_VERSION")],
+                    ));
                     ui.add_space(4.0);
                     #[cfg(not(target_arch = "wasm32"))]
                     {
@@ -1761,10 +1804,14 @@ fn about(ui: &mut Ui) -> bool {
                     #[cfg(target_arch = "wasm32")]
                     ui.label("OWA-EPANET Version 2.3 (WebAssembly)");
                     ui.add_space(12.0);
-                    ui.label("A graphical user interface for the Open Water Analytics");
+                    ui.label(crate::i18n::tr(
+                        "A graphical user interface for the Open Water Analytics",
+                    ));
                     ui.label("version of the EPANET water distribution system simulator.");
                     ui.add_space(12.0);
-                    ui.label("Adapted from the EPANET-UI desktop application");
+                    ui.label(crate::i18n::tr(
+                        "Adapted from the EPANET-UI desktop application",
+                    ));
                     ui.label("by Lewis A. Rossman, preserving its interface design and workflows.");
                     ui.hyperlink_to(
                         "Original EPANET-UI project",
@@ -1790,9 +1837,9 @@ fn about(ui: &mut Ui) -> bool {
                     .max_height(330.0)
                     .show(ui, |ui| {
                         ui.label(
-                            RichText::new(
+                            RichText::new(crate::i18n::tr(
                                 "WEPANET builds on the following projects and resources:",
-                            )
+                            ))
                             .font(crate::fonts::bold(13.0)),
                         );
                         ui.add_space(6.0);
@@ -1830,7 +1877,7 @@ fn about(ui: &mut Ui) -> bool {
                             ui,
                             "Icons by icons8",
                             "https://icons8.com",
-                            &["Toolbar and menu icons, as in EPANET-UI"],
+                            &[crate::i18n::tr("Toolbar and menu icons, as in EPANET-UI")],
                         );
                         item(
                             ui,

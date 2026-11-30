@@ -329,7 +329,7 @@ pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
             FontId::proportional(18.0),
             Color32::BLACK,
         );
-        if x.on_hover_text("Close the report").clicked() {
+        if x.on_hover_text(crate::i18n::tr("Close the report")).clicked() {
             close = true;
         }
         egui::Popup::menu(&menu).show(|ui| report_menu(app, ui));
@@ -1081,7 +1081,12 @@ fn filtered_table(
 fn status(app: &EpanetApp, ui: &mut Ui) {
     egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
         if app.report.is_empty() {
-            ui.label(RichText::new("Run an analysis to see EPANET's status report.").weak());
+            ui.label(
+                RichText::new(crate::i18n::tr(
+                    "Run an analysis to see EPANET's status report.",
+                ))
+                .weak(),
+            );
         }
         ui.add(egui::Label::new(RichText::new(&app.report).font(FontId::monospace(13.5))).extend());
     });
@@ -1369,7 +1374,12 @@ fn pump_rows(res: &SimResults) -> Rows {
 fn pumping(app: &mut EpanetApp, ui: &mut Ui) {
     let res = app.results.as_ref().unwrap();
     if res.pumps.is_empty() {
-        ui.label(RichText::new("There are no pumps with results to report on.").weak());
+        ui.label(
+            RichText::new(crate::i18n::tr(
+                "There are no pumps with results to report on.",
+            ))
+            .weak(),
+        );
         return;
     }
     let rows = pump_rows(res);
@@ -1559,11 +1569,15 @@ fn base_plot<'a>(id: &str, app: &EpanetApp, time: TimeAxis, y_label: &str) -> Pl
     x_axis = match time {
         TimeAxis::None => x_axis,
         TimeAxis::Hours => x_axis
-            .label(RichText::new("Hour").strong().size(14.0))
+            .label(RichText::new(crate::i18n::tr("Hour")).strong().size(14.0))
             .formatter(|m, _| format!("{}", m.value.round())),
         // A clock time on every few hours' line.
         TimeAxis::TimeOfDay => x_axis
-            .label(RichText::new("Time of Day").strong().size(14.0))
+            .label(
+                RichText::new(crate::i18n::tr("Time of Day"))
+                    .strong()
+                    .size(14.0),
+            )
             .formatter(move |m, r| {
                 let label = hour_step(r.end() - r.start(), &HOUR_STEPS[2..], 9.0);
                 let clock = m.value + start;
@@ -1940,8 +1954,10 @@ fn time_series(app: &mut EpanetApp, ui: &mut Ui) {
         ui.add_space(20.0);
         ui.vertical_centered(|ui| {
             ui.label(
-                RichText::new("Select objects to plot in the Time Series Selector on the left.")
-                    .weak(),
+                RichText::new(crate::i18n::tr(
+                    "Select objects to plot in the Time Series Selector on the left.",
+                ))
+                .weak(),
             );
         });
         return;
@@ -2149,7 +2165,11 @@ fn percentiles(app: &mut EpanetApp, ui: &mut Ui) {
     let data = pc_data(app);
     let res = app.results.as_ref().unwrap();
     let (name, units) = pc_param_label(app, node, var);
-    chart_title(ui, &format!("Variation in System {name}"), 17.0);
+    chart_title(
+        ui,
+        &crate::i18n::trf("Variation in System {}", &[&name]),
+        17.0,
+    );
     let magenta = Color32::from_rgb(0xff, 0x00, 0xff);
     let blue = Color32::from_rgb(0x00, 0x00, 0xff);
     let band = Color32::from_rgb(0xc4, 0xd6, 0xf7);
@@ -2163,7 +2183,7 @@ fn percentiles(app: &mut EpanetApp, ui: &mut Ui) {
             .map(|(k, &y)| [(k + 1) as f64 / n * 100.0, y as f64])
             .collect();
         let plot = base_plot("pcntile1", app, TimeAxis::None, &units).x_axis_label(
-            RichText::new("Percent of Network Less Than")
+            RichText::new(crate::i18n::tr("Percent of Network Less Than"))
                 .strong()
                 .size(14.0),
         );
@@ -2214,7 +2234,12 @@ fn percentiles(app: &mut EpanetApp, ui: &mut Ui) {
 
 fn profile(app: &mut EpanetApp, ui: &mut Ui) {
     let Some((start, path)) = app.rpt.pf.clone() else {
-        ui.label(RichText::new("Choose a start and end node in the Profile Plot Selector.").weak());
+        ui.label(
+            RichText::new(crate::i18n::tr(
+                "Choose a start and end node in the Profile Plot Selector.",
+            ))
+            .weak(),
+        );
         return;
     };
     if start >= app.net.nodes.len() || path.iter().any(|&k| k >= app.net.links.len()) {
@@ -2233,16 +2258,19 @@ fn profile(app: &mut EpanetApp, ui: &mut Ui) {
         })
         .collect();
     if pts.len() < 2 {
-        ui.label(RichText::new("The profile path has no results.").weak());
+        ui.label(RichText::new(crate::i18n::tr("The profile path has no results.")).weak());
         return;
     }
     let first = &pts[0].1;
     let last = &pts[pts.len() - 1].1;
     ui.vertical_centered(|ui| {
         ui.label(
-            RichText::new(format!("Hydraulic Profile: Node {first} - {last}"))
-                .font(crate::fonts::bold(12.0))
-                .color(Color32::from_rgb(0x10, 0x10, 0xe0)),
+            RichText::new(crate::i18n::trf(
+                "Hydraulic Profile: Node {} - {}",
+                &[&first, &last],
+            ))
+            .font(crate::fonts::bold(12.0))
+            .color(Color32::from_rgb(0x10, 0x10, 0xe0)),
         );
     });
     let si = res.is_si();
@@ -2616,7 +2644,7 @@ fn ts_list_page(app: &mut EpanetApp, ui: &mut Ui) {
     let d = app.rpt.ts_draft.as_mut().unwrap();
     let n = d.series.len();
     d.selected = d.selected.min(n.saturating_sub(1));
-    ui.label("Add/edit time series to view:");
+    ui.label(crate::i18n::tr("Add/edit time series to view:"));
     ui.add_space(6.0);
     let (mut add, mut edit) = (false, false);
     ui.horizontal(|ui| {
@@ -2701,10 +2729,10 @@ fn ts_list_page(app: &mut EpanetApp, ui: &mut Ui) {
         ui.add_space(((ui.available_width() - 2.0 * 84.0 - 12.0) / 2.0).max(0.0));
         ui.spacing_mut().item_spacing.x = 12.0;
         view = ui
-            .add_sized([84.0, 28.0], egui::Button::new("View"))
+            .add_sized([84.0, 28.0], egui::Button::new(crate::i18n::tr("View")))
             .clicked();
         cancel = ui
-            .add_sized([84.0, 28.0], egui::Button::new("Cancel"))
+            .add_sized([84.0, 28.0], egui::Button::new(crate::i18n::tr("Cancel")))
             .clicked();
     });
     if add {
@@ -2777,7 +2805,7 @@ fn ts_edit_page(app: &mut EpanetApp, ui: &mut Ui) {
             e.series.id = id;
         }
     }
-    ui.label("Select an object to plot:");
+    ui.label(crate::i18n::tr("Select an object to plot:"));
     ui.add_space(6.0);
     let mut accept = false;
     let mut cancel = false;
@@ -2786,7 +2814,7 @@ fn ts_edit_page(app: &mut EpanetApp, ui: &mut Ui) {
         .spacing([12.0, 12.0])
         .show(ui, |ui| {
             let w = ui.available_width().max(150.0);
-            ui.label("Object Type");
+            ui.label(crate::i18n::tr("Object Type"));
             egui::ComboBox::from_id_salt("ts_type")
                 .selected_text(if e.series.node { "Node" } else { "Link" })
                 .width(w)
@@ -2802,10 +2830,10 @@ fn ts_edit_page(app: &mut EpanetApp, ui: &mut Ui) {
                     }
                 });
             ui.end_row();
-            ui.label("Object ID");
+            ui.label(crate::i18n::tr("Object ID"));
             ui.add(egui::TextEdit::singleline(&mut e.series.id).desired_width(w));
             ui.end_row();
-            ui.label("Parameter");
+            ui.label(crate::i18n::tr("Parameter"));
             let mut var = e.series.var;
             var_combo(
                 ui,
@@ -2818,10 +2846,10 @@ fn ts_edit_page(app: &mut EpanetApp, ui: &mut Ui) {
             );
             e.series.var = var;
             ui.end_row();
-            ui.label("Legend");
+            ui.label(crate::i18n::tr("Legend"));
             ui.add(egui::TextEdit::singleline(&mut e.series.legend).desired_width(w));
             ui.end_row();
-            ui.label("Y-Axis");
+            ui.label(crate::i18n::tr("Y-Axis"));
             ui.horizontal(|ui| {
                 crate::widgets::radio_value(ui, &mut e.series.right, false, "Left");
                 ui.add_space(16.0);
@@ -2838,10 +2866,10 @@ fn ts_edit_page(app: &mut EpanetApp, ui: &mut Ui) {
         ui.add_space(((ui.available_width() - 2.0 * 84.0 - 12.0) / 2.0).max(0.0));
         ui.spacing_mut().item_spacing.x = 12.0;
         accept = ui
-            .add_sized([84.0, 28.0], egui::Button::new("Accept"))
+            .add_sized([84.0, 28.0], egui::Button::new(crate::i18n::tr("Accept")))
             .clicked();
         cancel = ui
-            .add_sized([84.0, 28.0], egui::Button::new("Cancel"))
+            .add_sized([84.0, 28.0], egui::Button::new(crate::i18n::tr("Cancel")))
             .clicked();
     });
     let exists = !ts_title(app, &e.series).is_empty();
@@ -2877,7 +2905,7 @@ fn ts_edit_page(app: &mut EpanetApp, ui: &mut Ui) {
 }
 
 fn pc_selector(app: &mut EpanetApp, ui: &mut Ui) {
-    ui.label("Select a parameter to plot:");
+    ui.label(crate::i18n::tr("Select a parameter to plot:"));
     ui.horizontal(|ui| {
         if crate::widgets::radio(ui, app.rpt.pc_node, "Node").clicked() {
             app.rpt.pc_node = true;
@@ -2901,7 +2929,7 @@ fn pc_selector(app: &mut EpanetApp, ui: &mut Ui) {
     );
     app.rpt.pc_var = var;
     ui.add_space(8.0);
-    ui.label("Select which percentiles to plot:");
+    ui.label(crate::i18n::tr("Select which percentiles to plot:"));
     egui::Grid::new("pc_grid")
         .num_columns(2)
         .spacing([12.0, 8.0])
@@ -2941,21 +2969,23 @@ fn pf_selector(app: &mut EpanetApp, ui: &mut Ui) {
         .num_columns(2)
         .spacing([10.0, 10.0])
         .show(ui, |ui| {
-            ui.label("Start Node");
+            ui.label(crate::i18n::tr("Start Node"));
             let mut s = std::mem::take(&mut app.rpt.pf_start);
             ui.horizontal(|ui| id_entry(app, ui, &mut s, true));
             app.rpt.pf_start = s;
             ui.end_row();
-            ui.label("End Node");
+            ui.label(crate::i18n::tr("End Node"));
             let mut e = std::mem::take(&mut app.rpt.pf_end);
             ui.horizontal(|ui| id_entry(app, ui, &mut e, true));
             app.rpt.pf_end = e;
             ui.end_row();
         });
     ui.label(
-        RichText::new("Select a node on the map, then press + to use it.")
-            .small()
-            .weak(),
+        RichText::new(crate::i18n::tr(
+            "Select a node on the map, then press + to use it.",
+        ))
+        .small()
+        .weak(),
     );
     ui.add_space(8.0);
     ui.horizontal(|ui| {

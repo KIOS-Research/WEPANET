@@ -61,7 +61,10 @@ pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
         FontId::proportional(18.0),
         v.text_color(),
     );
-    if xr.on_hover_text("Close the Project Data view").clicked() {
+    if xr
+        .on_hover_text(crate::i18n::tr("Close the Project Data view"))
+        .clicked()
+    {
         close = true;
     }
 

@@ -824,7 +824,12 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 app.plugin_manager.tab = t;
             }
         }
-        if side_item(&mut side_ui, Icon::Open, "Install from ZIP", false) {
+        if side_item(
+            &mut side_ui,
+            Icon::Open,
+            crate::i18n::tr("Install from ZIP"),
+            false,
+        ) {
             crate::scripting::load(app, &ctx);
         }
         if side_item(
@@ -851,13 +856,19 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 status_line(app, ui);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add(egui::Button::new("Close").min_size(egui::vec2(80.0, 26.0)))
+                        .add(
+                            egui::Button::new(crate::i18n::tr("Close"))
+                                .min_size(egui::vec2(80.0, 26.0)),
+                        )
                         .clicked()
                     {
                         close = true;
                     }
                     if ui
-                        .add(egui::Button::new("Help").min_size(egui::vec2(80.0, 26.0)))
+                        .add(
+                            egui::Button::new(crate::i18n::tr("Help"))
+                                .min_size(egui::vec2(80.0, 26.0)),
+                        )
                         .clicked()
                     {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(HELP));
@@ -874,19 +885,22 @@ fn status_line(app: &EpanetApp, ui: &mut Ui) {
     let red = Color32::from_rgb(0xc0, 0x30, 0x30);
     if m.pending > 0 {
         ui.spinner();
-        ui.label("Reading the repositories…");
+        ui.label(crate::i18n::tr("Reading the repositories…"));
     } else if let Some((ok, text)) = &m.message {
         ui.label(RichText::new(text).color(if *ok { ui.visuals().text_color() } else { red }));
     } else {
         let failed = m.read.iter().filter(|(_, r)| r.is_err()).count();
         if failed > 0 {
             ui.label(
-                RichText::new(format!(
-                    "Could not read {failed} repositories (see Settings)"
+                RichText::new(crate::i18n::trf(
+                    "Could not read {} repositories (see Settings)",
+                    &[&failed],
                 ))
                 .color(red),
             )
-            .on_hover_text("The plugins built into WEPANET are offered all the same");
+            .on_hover_text(crate::i18n::tr(
+                "The plugins built into WEPANET are offered all the same",
+            ));
         }
     }
 }
@@ -980,7 +994,10 @@ fn list(app: &mut EpanetApp, ui: &mut Ui, ctx: &egui::Context, all: Vec<Row>) {
             .filter_map(|r| r.offer.as_ref())
             .collect();
         if ui
-            .add_enabled(!upgrades.is_empty(), egui::Button::new("Upgrade All"))
+            .add_enabled(
+                !upgrades.is_empty(),
+                egui::Button::new(crate::i18n::tr("Upgrade All")),
+            )
             .clicked()
         {
             for o in upgrades.into_iter().cloned().collect::<Vec<_>>() {
@@ -990,7 +1007,7 @@ fn list(app: &mut EpanetApp, ui: &mut Ui, ctx: &egui::Context, all: Vec<Row>) {
         let Some(r) = selected else { return };
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if app.plugin_manager.installing.contains(&r.name) {
-                ui.label("Downloading…");
+                ui.label(crate::i18n::tr("Downloading…"));
                 ui.spinner();
                 return;
             }
@@ -1007,7 +1024,7 @@ fn list(app: &mut EpanetApp, ui: &mut Ui, ctx: &egui::Context, all: Vec<Row>) {
             if ui
                 .add_enabled(
                     r.state != State::NotInstalled,
-                    egui::Button::new("Uninstall Plugin"),
+                    egui::Button::new(crate::i18n::tr("Uninstall Plugin")),
                 )
                 .clicked()
             {
@@ -1178,7 +1195,12 @@ fn details(app: &mut EpanetApp, ui: &mut Ui, r: &Row) {
     });
     ui.add_space(6.0);
     let Some(o) = &offer else {
-        ui.label(RichText::new("Installed from a file; no repository offers this plugin.").weak());
+        ui.label(
+            RichText::new(crate::i18n::tr(
+                "Installed from a file; no repository offers this plugin.",
+            ))
+            .weak(),
+        );
         return;
     };
     egui::ScrollArea::vertical()
@@ -1198,7 +1220,12 @@ fn info(ui: &mut Ui, r: &Row, o: &Offer, from_file: bool, installed_version: Opt
         ui.add_space(6.0);
     }
     if from_file {
-        ui.label(RichText::new("Installed from a file; no repository offers this plugin.").weak());
+        ui.label(
+            RichText::new(crate::i18n::tr(
+                "Installed from a file; no repository offers this plugin.",
+            ))
+            .weak(),
+        );
         ui.add_space(6.0);
     }
     let download = !(o.url.is_empty() || o.url.starts_with("core:"));
@@ -1267,14 +1294,18 @@ fn info(ui: &mut Ui, r: &Row, o: &Offer, from_file: bool, installed_version: Opt
         });
     if !o.changelog.is_empty() {
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(RichText::new("Changelog").strong())
+        egui::CollapsingHeader::new(RichText::new(crate::i18n::tr("Changelog")).strong())
             .id_salt(("plugin_changelog", &o.name))
             .show(ui, |ui| ui.label(&o.changelog));
     }
 }
 
 fn settings(app: &mut EpanetApp, ui: &mut Ui, ctx: &egui::Context) {
-    ui.label(RichText::new("Plugin Repositories").strong().size(15.0));
+    ui.label(
+        RichText::new(crate::i18n::tr("Plugin Repositories"))
+            .strong()
+            .size(15.0),
+    );
     ui.label(
         RichText::new(
             "XML files listing plugins (see plugins.xml in the WEPANET-Plugins project for the \
@@ -1310,7 +1341,7 @@ format). The plugins of all enabled repositories are offered, along with WEPANET
                         None => {}
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Remove").clicked() {
+                        if ui.button(crate::i18n::tr("Remove")).clicked() {
                             remove = Some(k);
                         }
                     });
@@ -1325,13 +1356,13 @@ format). The plugins of all enabled repositories are offered, along with WEPANET
         changed = true;
     }
     ui.add_space(10.0);
-    ui.label(RichText::new("Add a Repository").strong());
+    ui.label(RichText::new(crate::i18n::tr("Add a Repository")).strong());
     let m = &mut app.plugin_manager;
     egui::Grid::new("add_repo")
         .num_columns(2)
         .spacing([8.0, 6.0])
         .show(ui, |ui| {
-            ui.label("Name:");
+            ui.label(crate::i18n::tr("Name:"));
             ui.add(
                 egui::TextEdit::singleline(&mut m.new_name)
                     .desired_width(200.0)
@@ -1350,7 +1381,10 @@ format). The plugins of all enabled repositories are offered, along with WEPANET
     let ok = url.starts_with("http://") || url.starts_with("https://");
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.add_enabled(ok, egui::Button::new("Add")).clicked() {
+        if ui
+            .add_enabled(ok, egui::Button::new(crate::i18n::tr("Add")))
+            .clicked()
+        {
             let name = match app.plugin_manager.new_name.trim() {
                 "" => url.rsplit('/').nth(1).unwrap_or("Repository").to_string(),
                 n => n.to_string(),
@@ -1365,11 +1399,14 @@ format). The plugins of all enabled repositories are offered, along with WEPANET
             app.plugin_manager.new_url.clear();
             changed = true;
         }
-        if ui.button("Reload All Repositories").clicked() {
+        if ui
+            .button(crate::i18n::tr("Reload All Repositories"))
+            .clicked()
+        {
             changed = true;
         }
         if app.prefs.plugin_repos != default_repositories()
-            && ui.button("Restore Default").clicked()
+            && ui.button(crate::i18n::tr("Restore Default")).clicked()
         {
             app.prefs.plugin_repos = default_repositories();
             changed = true;

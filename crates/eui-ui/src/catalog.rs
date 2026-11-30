@@ -402,14 +402,14 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     });
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.label("Search:");
+        ui.label(crate::i18n::tr("Search:"));
         ui.add(
             egui::TextEdit::singleline(&mut cat.filter)
                 .desired_width(210.0)
                 .hint_text("Name, file, component or task…"),
         );
         ui.add_space(12.0);
-        ui.label("Show:");
+        ui.label(crate::i18n::tr("Show:"));
         let kind = |n: Option<bool>| match n {
             None => "All",
             Some(true) => "Networks",
@@ -423,11 +423,11 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 }
             });
         ui.add_space(12.0);
-        ui.label("Size:");
+        ui.label(crate::i18n::tr("Size:"));
         egui::ComboBox::from_id_salt("benchmark_size")
             .selected_text(cat.size.unwrap_or("All"))
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut cat.size, None, "All");
+                ui.selectable_value(&mut cat.size, None, crate::i18n::tr("All"));
                 for s in ["small", "medium", "large"] {
                     ui.selectable_value(&mut cat.size, Some(s), s);
                 }
@@ -484,16 +484,19 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                             (Some(url), _) => {
                                 if ui
                                     .add_enabled(cat.busy.is_none(), egui::Link::new(&r.file))
-                                    .on_hover_text("Download and open this network")
+                                    .on_hover_text(crate::i18n::tr(
+                                        "Download and open this network",
+                                    ))
                                     .clicked()
                                 {
                                     pick = Some((r.file.clone(), url.clone()));
                                 }
                             }
                             (None, Some(link)) => {
-                                ui.hyperlink_to("Download ↗", link).on_hover_text(
-                                    "Data and files of this benchmark (opens in the browser)",
-                                );
+                                ui.hyperlink_to("Download ↗", link)
+                                    .on_hover_text(crate::i18n::tr(
+                                        "Data and files of this benchmark (opens in the browser)",
+                                    ));
                             }
                             (None, None) => {
                                 ui.label(RichText::new("on the hub page").weak());
@@ -502,7 +505,9 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                         match &r.page {
                             Some(page) => {
                                 ui.hyperlink_to("More info ↗", page).on_hover_text(
-                                    "Description, reference and license on WaterBenchmarkHub",
+                                    crate::i18n::tr(
+                                        "Description, reference and license on WaterBenchmarkHub",
+                                    ),
                                 );
                             }
                             None => {
@@ -514,7 +519,7 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 });
             if shown == 0 {
                 ui.add_space(12.0);
-                ui.label(RichText::new("No matching networks.").weak());
+                ui.label(RichText::new(crate::i18n::tr("No matching networks.")).weak());
             }
         });
     if let Some((name, url)) = pick {
@@ -526,7 +531,7 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     if let Some(name) = &cat.busy {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(format!("Downloading {name}…"));
+            ui.label(crate::i18n::trf("Downloading {}…", &[&name]));
         });
     } else if let Some(e) = &cat.error {
         ui.label(RichText::new(e).color(egui::Color32::from_rgb(0xc0, 0x30, 0x30)));

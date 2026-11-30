@@ -926,7 +926,7 @@ pub fn table_dialog(app: &mut EpanetApp, ui: &mut egui::Ui) -> bool {
     ui.add_space(6.0);
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button("Copy").clicked() {
+        if ui.button(crate::i18n::tr("Copy")).clicked() {
             let text = rows
                 .iter()
                 .map(|r| r.join("\t"))
@@ -934,7 +934,7 @@ pub fn table_dialog(app: &mut EpanetApp, ui: &mut egui::Ui) -> bool {
                 .join("\n");
             ui.ctx().copy_text(text);
         }
-        close = ui.button("Close").clicked();
+        close = ui.button(crate::i18n::tr("Close")).clicked();
     });
     close
 }

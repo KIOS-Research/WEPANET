@@ -391,8 +391,8 @@ fn caps_url(service: Service, url: &str) -> String {
 }
 
 fn parse_arcgis(json: &str, url: &str) -> Result<Caps, String> {
-    let v: serde_json::Value =
-        serde_json::from_str(json).map_err(|_| "Not an ArcGIS map service".to_string())?;
+    let v: serde_json::Value = serde_json::from_str(json)
+        .map_err(|_| crate::i18n::tr("Not an ArcGIS map service").to_string())?;
     if let Some(e) = v.get("error") {
         return Err(e
             .get("message")

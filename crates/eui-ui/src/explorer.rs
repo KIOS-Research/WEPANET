@@ -311,11 +311,19 @@ fn item_header(ui: &mut Ui, color: Color32, title: &str, nav: bool) -> i32 {
                             .small(),
                     )
                 };
-                if nav && arrow(ui, "◀").on_hover_text("Previous").clicked() {
+                if nav
+                    && arrow(ui, "◀")
+                        .on_hover_text(crate::i18n::tr("Previous"))
+                        .clicked()
+                {
                     step = -1;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if nav && arrow(ui, "▶").on_hover_text("Next").clicked() {
+                    if nav
+                        && arrow(ui, "▶")
+                            .on_hover_text(crate::i18n::tr("Next"))
+                            .clicked()
+                    {
                         step = 1;
                     }
                     ui.centered_and_justified(|ui| {
@@ -711,7 +719,9 @@ fn pick_row(ui: &mut Ui, label: &str, value: &str) -> bool {
             ui.add(egui::Label::new(value).truncate())
                 .on_hover_text(value);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.small_button("…").on_hover_text("Select").clicked()
+                ui.small_button("…")
+                    .on_hover_text(crate::i18n::tr("Select"))
+                    .clicked()
             })
             .inner
         })
@@ -732,7 +742,9 @@ fn source_row(ui: &mut Ui, label: &str, value: &str) -> bool {
     };
     let clicked = ui
         .add(egui::Button::new(format!("{shown}  …")).min_size(egui::vec2(120.0, 0.0)))
-        .on_hover_text("Edit the source: strength, time pattern and type")
+        .on_hover_text(crate::i18n::tr(
+            "Edit the source: strength, time pattern and type",
+        ))
         .clicked();
     ui.label("");
     ui.end_row();
@@ -1101,12 +1113,12 @@ fn options_editor(app: &mut EpanetApp, ui: &mut Ui, cat: OptionCategory) {
             } else {
                 single
             };
-            ui.label("Single Species Model");
+            ui.label(crate::i18n::tr("Single Species Model"));
             if model_button(ui, &single) {
                 crate::forms::open_quality(app);
             }
             ui.end_row();
-            ui.label("Multi-Species Model");
+            ui.label(crate::i18n::tr("Multi-Species Model"));
             let multi = match &app.net.msx {
                 Some(m) if app.msx.enabled => m.name.clone(),
                 Some(m) => format!("{} (off)", m.name),
@@ -1130,7 +1142,7 @@ fn options_editor(app: &mut EpanetApp, ui: &mut Ui, cat: OptionCategory) {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .small_button("…")
-                            .on_hover_text("Select a pattern")
+                            .on_hover_text(crate::i18n::tr("Select a pattern"))
                             .clicked()
                         {
                             crate::forms::open_patterns(
@@ -1222,7 +1234,7 @@ fn model_button(ui: &mut Ui, text: &str) -> bool {
         ui.label(text);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.small_button("…")
-                .on_hover_text("Open its editor")
+                .on_hover_text(crate::i18n::tr("Open its editor"))
                 .clicked()
         })
         .inner
@@ -1300,9 +1312,11 @@ fn section_editor(app: &mut EpanetApp, ui: &mut Ui, section: &str, example: &str
             let mut apply = false;
             let mut revert = false;
             ui.horizontal(|ui| {
-                apply = ui.add_enabled(edited, egui::Button::new("Apply")).clicked();
+                apply = ui
+                    .add_enabled(edited, egui::Button::new(crate::i18n::tr("Apply")))
+                    .clicked();
                 revert = ui
-                    .add_enabled(edited, egui::Button::new("Revert"))
+                    .add_enabled(edited, egui::Button::new(crate::i18n::tr("Revert")))
                     .clicked();
             });
             if apply {

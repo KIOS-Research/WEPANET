@@ -366,7 +366,9 @@ fn pattern_selector_body(app: &mut EpanetApp, ui: &mut Ui, panel: Option<f32>) -
             .map(|p| vec![p.id.clone(), p.description.clone()]),
     );
     app.forms.selected = app.forms.selected.min(rows.len().saturating_sub(1));
-    ui.label("Select a Time Pattern from the list below:");
+    ui.label(crate::i18n::tr(
+        "Select a Time Pattern from the list below:",
+    ));
     ui.add_space(4.0);
     let mut action = None;
     if let Some(w) = panel {
@@ -505,7 +507,7 @@ fn curve_selector_body(app: &mut EpanetApp, ui: &mut Ui, panel: Option<f32>) -> 
         ]
     }));
     app.forms.selected = app.forms.selected.min(rows.len().saturating_sub(1));
-    ui.label("Select a Data Curve from the list below:");
+    ui.label(crate::i18n::tr("Select a Data Curve from the list below:"));
     ui.add_space(4.0);
     let mut action = None;
     if let Some(w) = panel {
@@ -682,7 +684,9 @@ fn pattern_chart(ui: &mut Ui, id: &str, values: &[f64], size: egui::Vec2, step: 
         .allow_scroll(false)
         .allow_drag(false)
         .allow_zoom(false)
-        .show(ui, |p| p.bar_chart(BarChart::new("Multiplier", bars)));
+        .show(ui, |p| {
+            p.bar_chart(BarChart::new(crate::i18n::tr("Multiplier"), bars))
+        });
 }
 
 /// The Time Pattern Editor. Accept and Cancel return to the selector.
@@ -702,9 +706,9 @@ fn pattern_editor_body(app: &mut EpanetApp, ui: &mut Ui, panel: Option<f32>) -> 
     let w = panel.unwrap_or(460.0);
     ui.set_width(w);
     if panel.is_some() {
-        ui.label("Pattern ID");
+        ui.label(crate::i18n::tr("Pattern ID"));
         ui.add(egui::TextEdit::singleline(&mut e.id).desired_width(120.0));
-        ui.label("Description");
+        ui.label(crate::i18n::tr("Description"));
         ui.add(egui::TextEdit::singleline(&mut e.description).desired_width(w));
         if ui.link("Use typical diurnal pattern").clicked() {
             e.values = DIURNAL
@@ -715,13 +719,13 @@ fn pattern_editor_body(app: &mut EpanetApp, ui: &mut Ui, panel: Option<f32>) -> 
     } else {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label("Pattern ID");
+                ui.label(crate::i18n::tr("Pattern ID"));
                 ui.add(egui::TextEdit::singleline(&mut e.id).desired_width(120.0));
             });
             ui.add_space(20.0);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Description");
+                    ui.label(crate::i18n::tr("Description"));
                     ui.add_space(60.0);
                     if ui.link("Use typical diurnal pattern").clicked() {
                         e.values = DIURNAL
@@ -752,7 +756,10 @@ fn pattern_editor_body(app: &mut EpanetApp, ui: &mut Ui, panel: Option<f32>) -> 
                         ui.add_sized([60.0, 20.0], egui::Label::new((k + 1).to_string()));
                     }
                     ui.end_row();
-                    ui.add_sized([70.0, 20.0], egui::Label::new("Multiplier"));
+                    ui.add_sized(
+                        [70.0, 20.0],
+                        egui::Label::new(crate::i18n::tr("Multiplier")),
+                    );
                     for v in &mut e.values {
                         ui.add(egui::TextEdit::singleline(v).desired_width(60.0));
                     }
@@ -867,7 +874,7 @@ fn accept_pattern(app: &mut EpanetApp) -> Result<(), String> {
         values.push(num::parse(v).ok_or_else(|| format!("\"{v}\" is not a number"))?);
     }
     if values.is_empty() {
-        return Err("Enter at least one multiplier".into());
+        return Err(crate::i18n::tr("Enter at least one multiplier").into());
     }
     let mut pats = app.net.time_patterns();
     if pats.iter().any(|p| p.id == id) && e.original.as_deref() != Some(&id) {
@@ -996,12 +1003,12 @@ fn curve_editor_body(app: &mut EpanetApp, ui: &mut Ui, panel: Option<f32>) -> bo
     // in the panel the description goes under the ID and type
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
-            ui.label("Curve ID");
+            ui.label(crate::i18n::tr("Curve ID"));
             ui.add(egui::TextEdit::singleline(&mut e.id).desired_width(110.0));
         });
         ui.add_space(16.0);
         ui.vertical(|ui| {
-            ui.label("Curve Type");
+            ui.label(crate::i18n::tr("Curve Type"));
             egui::ComboBox::from_id_salt("curve_kind")
                 .selected_text(curve_type_label(&e.kind))
                 .width(100.0)
@@ -1014,13 +1021,13 @@ fn curve_editor_body(app: &mut EpanetApp, ui: &mut Ui, panel: Option<f32>) -> bo
         if panel.is_none() {
             ui.add_space(16.0);
             ui.vertical(|ui| {
-                ui.label("Description");
+                ui.label(crate::i18n::tr("Description"));
                 ui.add(egui::TextEdit::singleline(&mut e.description).desired_width(280.0));
             });
         }
     });
     if panel.is_some() {
-        ui.label("Description");
+        ui.label(crate::i18n::tr("Description"));
         ui.add(egui::TextEdit::singleline(&mut e.description).desired_width(w));
     }
     ui.add_space(8.0);
@@ -1230,8 +1237,10 @@ pub fn quality_editor(app: &mut EpanetApp, ui: &mut Ui) -> bool {
     ui.set_width(300.0);
     if msx {
         ui.label(
-            RichText::new("EPANET-MSX models the water quality: these settings are not used.")
-                .weak(),
+            RichText::new(crate::i18n::tr(
+                "EPANET-MSX models the water quality: these settings are not used.",
+            ))
+            .weak(),
         );
         ui.add_space(4.0);
     }
@@ -1239,7 +1248,7 @@ pub fn quality_editor(app: &mut EpanetApp, ui: &mut Ui) -> bool {
         .num_columns(2)
         .spacing([16.0, 8.0])
         .show(ui, |ui| {
-            ui.label("Type of Quality Analysis");
+            ui.label(crate::i18n::tr("Type of Quality Analysis"));
             egui::ComboBox::from_id_salt("q_model")
                 .selected_text(&e.model)
                 .width(110.0)
@@ -1250,11 +1259,11 @@ pub fn quality_editor(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 });
             ui.end_row();
             if e.model == "Trace" {
-                ui.label("Trace Node");
+                ui.label(crate::i18n::tr("Trace Node"));
                 ui.add(egui::TextEdit::singleline(&mut e.trace).desired_width(110.0));
                 ui.end_row();
             }
-            ui.label("Constituent Name");
+            ui.label(crate::i18n::tr("Constituent Name"));
             ui.add_enabled(
                 e.model == "Chemical",
                 egui::TextEdit::singleline(&mut e.chem).desired_width(110.0),
@@ -1265,7 +1274,7 @@ pub fn quality_editor(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                     ui.label(s.name);
                     ui.add(egui::TextEdit::singleline(&mut e.values[k]).desired_width(110.0));
                     ui.end_row();
-                    ui.label("Concentration Units");
+                    ui.label(crate::i18n::tr("Concentration Units"));
                     ui.add_enabled_ui(e.model == "Chemical", |ui| {
                         egui::ComboBox::from_id_salt("q_units")
                             .selected_text(&e.units)
@@ -1544,8 +1553,11 @@ fn controls_body(app: &mut EpanetApp, ui: &mut Ui, w: f32) -> bool {
                         .num_columns(2)
                         .spacing([6.0, 2.0])
                         .show(ui, |ui| {
-                            ui.label(RichText::new("Use").font(mono.clone()));
-                            ui.label(RichText::new("Control Statement").font(mono.clone()));
+                            ui.label(RichText::new(crate::i18n::tr("Use")).font(mono.clone()));
+                            ui.label(
+                                RichText::new(crate::i18n::tr("Control Statement"))
+                                    .font(mono.clone()),
+                            );
                             ui.end_row();
                             for (k, (on, s)) in e.rows.iter_mut().enumerate() {
                                 ui.checkbox(on, "");
@@ -1633,7 +1645,7 @@ fn controls_body(app: &mut EpanetApp, ui: &mut Ui, w: f32) -> bool {
                     ui.add(egui::TextEdit::singleline(&mut f.link).desired_width(fw));
                     if ui
                         .add_enabled(sel_link.is_some(), egui::Button::new("+"))
-                        .on_hover_text("The link selected on the map")
+                        .on_hover_text(crate::i18n::tr("The link selected on the map"))
                         .clicked()
                         && let Some(id) = &sel_link
                     {
@@ -1686,7 +1698,7 @@ fn controls_body(app: &mut EpanetApp, ui: &mut Ui, w: f32) -> bool {
                         ui.add(egui::TextEdit::singleline(&mut f.node).desired_width(fw));
                         if ui
                             .add_enabled(sel_node.is_some(), egui::Button::new("+"))
-                            .on_hover_text("The node selected on the map")
+                            .on_hover_text(crate::i18n::tr("The node selected on the map"))
                             .clicked()
                             && let Some(id) = &sel_node
                         {
@@ -1726,13 +1738,13 @@ fn controls_body(app: &mut EpanetApp, ui: &mut Ui, w: f32) -> bool {
         ui.horizontal(|ui| {
             ui.add_space(((w - 180.0) / 2.0).clamp(0.0, 110.0));
             if ui
-                .add_sized([80.0, 24.0], egui::Button::new("Accept"))
+                .add_sized([80.0, 24.0], egui::Button::new(crate::i18n::tr("Accept")))
                 .clicked()
             {
                 done = Some(true);
             }
             if ui
-                .add_sized([80.0, 24.0], egui::Button::new("Cancel"))
+                .add_sized([80.0, 24.0], egui::Button::new(crate::i18n::tr("Cancel")))
                 .clicked()
             {
                 done = Some(false);
@@ -1931,8 +1943,8 @@ fn rules_body(app: &mut EpanetApp, ui: &mut Ui, w: f32) -> bool {
                         .num_columns(2)
                         .spacing([6.0, 2.0])
                         .show(ui, |ui| {
-                            ui.label(RichText::new("Use").font(mono.clone()));
-                            ui.label(RichText::new("Rule ID").font(mono.clone()));
+                            ui.label(RichText::new(crate::i18n::tr("Use")).font(mono.clone()));
+                            ui.label(RichText::new(crate::i18n::tr("Rule ID")).font(mono.clone()));
                             ui.end_row();
                             for (k, (on, id, _)) in e.rows.iter_mut().enumerate() {
                                 ui.checkbox(on, "");
@@ -2041,13 +2053,13 @@ fn rules_body(app: &mut EpanetApp, ui: &mut Ui, w: f32) -> bool {
         accept = ui
             .add_enabled(
                 editing,
-                egui::Button::new("Accept Edits").min_size(vec2(100.0, 26.0)),
+                egui::Button::new(crate::i18n::tr("Accept Edits")).min_size(vec2(100.0, 26.0)),
             )
             .clicked();
         cancel = ui
             .add_enabled(
                 editing,
-                egui::Button::new("Cancel Edits").min_size(vec2(100.0, 26.0)),
+                egui::Button::new(crate::i18n::tr("Cancel Edits")).min_size(vec2(100.0, 26.0)),
             )
             .clicked();
     });

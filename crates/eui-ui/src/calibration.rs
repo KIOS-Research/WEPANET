@@ -252,7 +252,7 @@ fn data_page(app: &mut EpanetApp, ui: &mut Ui) {
     let names: Vec<String> = (0..PARAMS.len()).map(|k| param_name(app, k)).collect();
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
-            ui.label(RichText::new("Enter measured values grouped by location:").size(13.5));
+            ui.label(RichText::new(crate::i18n::tr("Enter measured values grouped by location:")).size(13.5));
             ui.add_space(4.0);
             egui::ScrollArea::vertical()
                 .max_height(ui.available_height() - 10.0)
@@ -283,7 +283,7 @@ fn data_page(app: &mut EpanetApp, ui: &mut Ui) {
         });
         ui.add_space(24.0);
         ui.vertical(|ui| {
-            ui.label(RichText::new("Parameter to calibrate").size(13.5));
+            ui.label(RichText::new(crate::i18n::tr("Parameter to calibrate")).size(13.5));
             let mut p = param;
             egui::ComboBox::from_id_salt("calib_param")
                 .selected_text(&names[p])
@@ -296,11 +296,11 @@ fn data_page(app: &mut EpanetApp, ui: &mut Ui) {
             app.rpt.calib.param = p;
             ui.add_space(14.0);
             let w = [210.0, 34.0];
-            if ui.add_sized(w, egui::Button::new("Load")).on_hover_text("Load measured data from a file").clicked() {
+            if ui.add_sized(w, egui::Button::new(crate::i18n::tr("Load"))).on_hover_text(crate::i18n::tr("Load measured data from a file")).clicked() {
                 crate::io::open_file(&app.rpt.calib.inbox, &ctx, "Calibration data", &["dat", "txt", "csv"]);
             }
             ui.add_space(6.0);
-            if ui.add_sized(w, egui::Button::new("Save")).on_hover_text("Save the measured data to a file").clicked() {
+            if ui.add_sized(w, egui::Button::new(crate::i18n::tr("Save"))).on_hover_text(crate::i18n::tr("Save the measured data to a file")).clicked() {
                 let data = measurements(app);
                 match crate::io::save_report(&analysis::format_calibration(&data), "calibration.dat", ui.ctx()) {
                     Ok(()) => app.status = "Saved calibration data".into(),
@@ -308,7 +308,7 @@ fn data_page(app: &mut EpanetApp, ui: &mut Ui) {
                 }
             }
             ui.add_space(6.0);
-            if ui.add_sized(w, egui::Button::new("Clear")).clicked() {
+            if ui.add_sized(w, egui::Button::new(crate::i18n::tr("Clear"))).clicked() {
                 app.rpt.calib.rows = vec![Default::default()];
             }
             ui.add_space(14.0);
@@ -322,7 +322,7 @@ fn data_page(app: &mut EpanetApp, ui: &mut Ui) {
 }
 
 fn no_data(ui: &mut Ui) {
-    ui.label(RichText::new("There are no calibration data to process.").weak());
+    ui.label(RichText::new(crate::i18n::tr("There are no calibration data to process.")).weak());
 }
 
 fn series_page(app: &mut EpanetApp, ui: &mut Ui) {
@@ -368,7 +368,7 @@ fn series_page(app: &mut EpanetApp, ui: &mut Ui) {
             Plot::new("calib_ts")
                 .show_crosshair(false)
                 .legend(egui_plot::Legend::default())
-                .x_axis_label("Hour")
+                .x_axis_label(crate::i18n::tr("Hour"))
                 .allow_scroll(false)
                 .show(ui, |plot| {
                     plot.line(
@@ -397,9 +397,9 @@ fn correlation_page(app: &mut EpanetApp, ui: &mut Ui) {
     let sums = statistics(app, res, &data, &locs);
     ui.vertical_centered(|ui| {
         ui.label(
-            RichText::new(format!(
+            RichText::new(crate::i18n::trf(
                 "Correlation Plot for {}",
-                param_name(app, app.rpt.calib.param)
+                &[&param_name(app, app.rpt.calib.param)],
             ))
             .strong()
             .size(13.5),
@@ -426,8 +426,8 @@ fn correlation_page(app: &mut EpanetApp, ui: &mut Ui) {
     Plot::new("calib_corr")
         .show_crosshair(false)
         .legend(egui_plot::Legend::default())
-        .x_axis_label("Measured")
-        .y_axis_label("Computed")
+        .x_axis_label(crate::i18n::tr("Measured"))
+        .y_axis_label(crate::i18n::tr("Computed"))
         .height(ui.available_height() - footer)
         .allow_scroll(false)
         .show(ui, |plot| {

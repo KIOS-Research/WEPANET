@@ -179,15 +179,15 @@ pub fn selector(app: &mut EpanetApp, ui: &mut Ui) {
             .num_columns(3)
             .spacing([10.0, 12.0])
             .show(ui, |ui| {
-                ui.label("Target Fire Flow");
+                ui.label(crate::i18n::tr("Target Fire Flow"));
                 ui.add(egui::TextEdit::singleline(&mut ff.target_flow).desired_width(80.0));
                 ui.label(qu);
                 ui.end_row();
-                ui.label("Target Pressure");
+                ui.label(crate::i18n::tr("Target Pressure"));
                 ui.add(egui::TextEdit::singleline(&mut ff.target_pressure).desired_width(80.0));
                 ui.label(pu);
                 ui.end_row();
-                ui.label("Time of Day");
+                ui.label(crate::i18n::tr("Time of Day"));
                 egui::ComboBox::from_id_salt("ff_hour")
                     .selected_text(analysis::clock_time(ff.hour * 3600))
                     .width(110.0)
@@ -205,7 +205,7 @@ pub fn selector(app: &mut EpanetApp, ui: &mut Ui) {
         });
         ui.add_space(8.0);
         egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.label("Pressure Zone Set");
+            ui.label(crate::i18n::tr("Pressure Zone Set"));
             for z in [Zone::Individual, Zone::FireSet, Zone::All] {
                 crate::widgets::radio_value(ui, &mut ff.zone, z, z.label());
             }
@@ -229,17 +229,17 @@ pub fn selector(app: &mut EpanetApp, ui: &mut Ui) {
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.button("Help").clicked() {
+        if ui.button(crate::i18n::tr("Help")).clicked() {
             ui.ctx().open_url(egui::OpenUrl::new_tab(
                 "https://github.com/OpenWaterAnalytics/EPANET-UI/blob/main/manual/fireflow.md",
             ));
         }
         if running {
-            if ui.button("Cancel").clicked() {
+            if ui.button(crate::i18n::tr("Cancel")).clicked() {
                 app.rpt.ff.job = None;
                 app.status = "Fire flow analysis cancelled".into();
             }
-        } else if ui.button("Compute Fire Flows").clicked() {
+        } else if ui.button(crate::i18n::tr("Compute Fire Flows")).clicked() {
             start(app, ui.ctx());
         }
     });
@@ -1089,7 +1089,7 @@ pub fn report(app: &mut EpanetApp, ui: &mut Ui) {
         if app.rpt.ff.job.is_some() {
             ui.add_space(12.0);
             ui.spinner();
-            ui.label("Computing…");
+            ui.label(crate::i18n::tr("Computing…"));
         }
     });
     app.rpt.ff.tab = tab;

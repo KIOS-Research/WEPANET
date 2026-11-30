@@ -611,7 +611,7 @@ fn editor_ui(app: &mut EpanetApp, ui: &mut Ui) {
             ui.add_sized([width, 24.0], egui::TextEdit::singleline(value));
         });
     };
-    crate::viewer::group_box(ui, "Optional Filter", |ui| {
+    crate::viewer::group_box(ui, crate::i18n::tr("Optional Filter"), |ui| {
         let on = g.filter_on;
         // a Tag or a pattern is only ever equal to the value
         if textual(list[g.filter_param].1) {
