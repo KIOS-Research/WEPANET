@@ -106,14 +106,13 @@ async function notebookCell(id, files, source, reload, fresh, dpi) {
     if (m) packages.push(...m[1].split(/\s+/));
   }
   if (/^\s*(from|import)\s+epyt\b/m.test(source)) packages.push('epyt');
+  // a cell that plots (EPyT's plots too) gets matplotlib; its figures are
+  // shown under the cell (said first: loading its imports waits for it too)
+  const plotting = /plot|matplotlib/.test(source);
+  if (plotting && !plotsReady) post(id, 'Loading matplotlib…');
   try { await py.loadPackagesFromImports(source, { messageCallback: () => {} }); } catch (_) {}
   try {
-    // a cell that plots (EPyT's plots too) gets matplotlib; its figures are
-    // shown under the cell
-    if (/plot|matplotlib/.test(source)) {
-      if (!plotsReady) post(id, 'Loading matplotlib…');
-      await warmPlots(py);
-    }
+    if (plotting) await warmPlots(py);
     await install(py, id, '', packages);
   } catch (err) {
     const output = String((err && err.message) || err) + '\n';
