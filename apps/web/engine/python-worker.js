@@ -71,6 +71,23 @@ function writeFiles(FS, dir, files) {
 // The notebook's session: python_runner.py loaded once, as a module.
 let notebookScope = null;
 
+// Matplotlib, loaded and imported once (about 2 s, even from the browser's
+// cache): after the notebook's first cell, while it is idle, so that a cell
+// that plots does not wait for it.
+let plots = null;
+let plotsReady = false;
+function warmPlots(py) {
+  if (!plots) {
+    plots = py.loadPackage('matplotlib', { messageCallback: () => {} }).then(() => {
+      // the backend python_runner.py sets, for figures drawn into PNGs
+      py.runPython("import os\nos.environ.setdefault('MPLBACKEND', 'Agg')\nimport matplotlib.pyplot");
+      plotsReady = true;
+    });
+    plots.catch(() => { plots = null; });
+  }
+  return plots;
+}
+
 // A cell of the notebook; resolves to run_cell's JSON answer. Before it runs,
 // the packages it imports from Pyodide's distribution load, and its
 // `%pip install` lines (and EPyT, when it imports it) install with micropip.
@@ -94,8 +111,8 @@ async function notebookCell(id, files, source, reload, fresh, dpi) {
     // a cell that plots (EPyT's plots too) gets matplotlib; its figures are
     // shown under the cell
     if (/plot|matplotlib/.test(source)) {
-      post(id, 'Loading matplotlib…');
-      await py.loadPackage('matplotlib', { messageCallback: () => {} });
+      if (!plotsReady) post(id, 'Loading matplotlib…');
+      await warmPlots(py);
     }
     await install(py, id, '', packages);
   } catch (err) {
@@ -107,6 +124,8 @@ async function notebookCell(id, files, source, reload, fresh, dpi) {
     return notebookScope.get('run_cell')(dir, source, reload, fresh, dpi || 192);
   } finally {
     current = null;
+    // after the answer is sent
+    if (!plots) setTimeout(() => warmPlots(py).catch(() => {}), 0);
   }
 }
 

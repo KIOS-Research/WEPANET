@@ -11,6 +11,7 @@
 //! `.ipynb` files, and EPyT's example notebooks open from its repository.
 
 mod files;
+mod hover;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, mpsc};
@@ -236,6 +237,9 @@ struct Reply {
     /// The figures drawn, PNG in base64.
     #[serde(default)]
     images: Vec<String>,
+    /// What the axes of each figure show, for the pointer over it.
+    #[serde(default)]
+    axes: Vec<Vec<hover::Axes>>,
     #[serde(default)]
     error: bool,
     response: Option<Response>,
@@ -409,11 +413,13 @@ fn base64(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// A figure a cell drew: its picture, and its PNG (to save it).
+/// A figure a cell drew: its picture, its PNG (to save it), and what its
+/// axes show (the pointer over them shows their values).
 #[derive(Clone)]
 struct Figure {
     tex: egui::TextureHandle,
     png: Arc<Vec<u8>>,
+    axes: Arc<Vec<hover::Axes>>,
     /// Its size in the cell, in points per pixel of the picture.
     points: f32,
 }
@@ -427,7 +433,13 @@ fn figure_dpi(pixels_per_point: f32) -> u32 {
 
 /// A figure Python drew at `dpi` (PNG in base64): it is shown as large as
 /// at 96 dpi.
-fn figure(ctx: &egui::Context, name: String, png: &str, dpi: u32) -> Option<Figure> {
+fn figure(
+    ctx: &egui::Context,
+    name: String,
+    png: &str,
+    axes: Vec<hover::Axes>,
+    dpi: u32,
+) -> Option<Figure> {
     let bytes = base64(png)?;
     let img = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
         .ok()?
@@ -445,12 +457,14 @@ fn figure(ctx: &egui::Context, name: String, png: &str, dpi: u32) -> Option<Figu
             },
         ),
         png: Arc::new(bytes),
+        axes: Arc::new(axes),
         points: 96.0 / dpi.max(1) as f32,
     })
 }
 
 /// The window of a figure opened from a cell: it zooms (its buttons, or
-/// Ctrl and the wheel), scrolls, and saves the figure as PNG.
+/// Ctrl and the wheel), scrolls, saves the figure as PNG, and shows the
+/// values under the pointer.
 fn viewer(ctx: &egui::Context, nb: &mut NotebookState) {
     let Some((fig, zoom)) = &mut nb.viewing else {
         return;
@@ -504,7 +518,13 @@ fn viewer(ctx: &egui::Context, nb: &mut NotebookState) {
             }
             let z = zoom.unwrap_or(fit);
             egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-                ui.add(egui::Image::new(&fig.tex).fit_to_exact_size(size * z));
+                let image = egui::Image::new(&fig.tex)
+                    .fit_to_exact_size(size * z)
+                    .sense(egui::Sense::hover());
+                let resp = ui.add(image);
+                if hover::show(ui, &resp, &fig.axes) {
+                    resp.on_hover_cursor(egui::CursorIcon::Crosshair);
+                }
             });
         });
     if let Some(e) = problem {
@@ -549,7 +569,8 @@ fn answer(app: &mut EpanetApp, ctx: &egui::Context, json: &str) {
         .enumerate()
         .filter_map(|(k, png)| {
             let name = format!("notebook_figure_{id}_{runs}_{k}");
-            figure(ctx, name, png, nb.sent_dpi)
+            let axes = r.axes.get(k).cloned().unwrap_or_default();
+            figure(ctx, name, png, axes, nb.sent_dpi)
         })
         .collect();
     if let Some(resp) = r.response {
@@ -1135,10 +1156,11 @@ fn outputs(
             let image = egui::Image::new(&fig.tex)
                 .fit_to_exact_size(size)
                 .sense(egui::Sense::click());
-            let resp = ui
-                .add(image)
-                .on_hover_cursor(egui::CursorIcon::ZoomIn)
-                .on_hover_text(crate::i18n::tr("Click to open it larger"));
+            let mut resp = ui.add(image).on_hover_cursor(egui::CursorIcon::ZoomIn);
+            // over an axes: its values; elsewhere, how to open it larger
+            if !hover::show(ui, &resp, &fig.axes) {
+                resp = resp.on_hover_text(crate::i18n::tr("Click to open it larger"));
+            }
             if resp.clicked() {
                 clicked = Some(k);
             }
@@ -1315,6 +1337,10 @@ plt.plot([1, 3, 2]);",
         assert!(c.output.is_empty(), "{:?}", c.output);
         assert_eq!(c.figures.len(), 1);
         assert!(c.figures[0].tex.size()[0] > 100);
+        // with what its axes show, for the pointer
+        let axes = &c.figures[0].axes;
+        assert_eq!(axes.len(), 1);
+        assert_eq!(axes[0].sizes(), [3]);
         // Restart forgets the variables
         app.python.notebook.restart();
         let out = run_new(&mut app, &ctx, "x");
@@ -1478,6 +1504,63 @@ plt.plot([1, 3, 2]);",
         );
     }
 
+    /// The pointer over a figure's axes shows the values of the nearest
+    /// point (with its line's label), where there is none the pointer's.
+    #[test]
+    fn the_pointer_over_a_figure_shows_its_values() {
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        let nb = &mut app.python.notebook;
+        nb.open = true;
+        let a = nb.add(0, "plt.plot([1, 2])");
+        let color = egui::ColorImage::new([600, 300], vec![Color32::WHITE; 600 * 300]);
+        let tex = ctx.load_texture("test_hover", color, egui::TextureOptions::LINEAR);
+        let tid = tex.id();
+        let axes: Vec<hover::Axes> = serde_json::from_str(
+            r##"[{"rect": [0, 0, 1, 1], "xlim": [0, 10], "ylim": [0, 100],
+                 "xlabel": "Time (h)", "plots": [{"label": "Pressure J1",
+                 "color": "#ff0000", "points": [[5, 42.25], [9, 90]]}]}]"##,
+        )
+        .unwrap();
+        nb.cell(a).unwrap().figures = vec![Figure {
+            tex,
+            png: Arc::new(vec![1, 2, 3]),
+            axes: Arc::new(axes),
+            points: 0.5,
+        }];
+        nb.running = Some(u64::MAX);
+        frame(&ctx, &mut app, 0, Vec::new());
+        let out = frame(&ctx, &mut app, 1, Vec::new());
+        let rect = out
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Rect(r) if r.fill_texture_id() == tid => Some(r.rect),
+                _ => None,
+            })
+            .expect("the figure");
+        let mut f = 2;
+        let mut hover = |app: &mut EpanetApp, pos: egui::Pos2| {
+            frame(&ctx, app, f, vec![egui::Event::PointerMoved(pos)]);
+            let out = frame(&ctx, app, f + 1, Vec::new());
+            f += 2;
+            texts(&out).into_iter().map(|(t, _)| t).collect::<Vec<_>>()
+        };
+        // a little away from the point (5, 42.25)
+        let at = rect.left_bottom() + vec2(rect.width() * 0.5, -rect.height() * 0.4225);
+        let shown = hover(&mut app, at + vec2(6.0, -5.0));
+        for want in ["Pressure J1", "Time (h)", "5", "y", "42.25"] {
+            assert!(shown.iter().any(|t| t == want), "{want}: {shown:?}");
+        }
+        assert!(!shown.iter().any(|t| t == "Click to open it larger"));
+        // far from the points: where the pointer is (x 1, y 90)
+        let far = rect.left_bottom() + vec2(rect.width() * 0.1, -rect.height() * 0.9);
+        let shown = hover(&mut app, far);
+        assert!(!shown.iter().any(|t| t == "Pressure J1"), "{shown:?}");
+        for want in ["Time (h)", "1", "90"] {
+            assert!(shown.iter().any(|t| t == want), "{want}: {shown:?}");
+        }
+    }
+
     #[test]
     fn a_figure_opens_larger_in_its_window() {
         let (ctx, mut app) = crate::msx::tests::new_app();
@@ -1491,6 +1574,7 @@ plt.plot([1, 3, 2]);",
         nb.cell(a).unwrap().figures = vec![Figure {
             tex,
             png: Arc::new(vec![1, 2, 3]),
+            axes: Arc::default(),
             points: 0.5,
         }];
         nb.running = Some(u64::MAX);

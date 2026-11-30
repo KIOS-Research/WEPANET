@@ -25,6 +25,7 @@ import importlib.util
 import io
 import json
 import linecache
+import math
 import os
 import re
 import shutil
@@ -445,11 +446,37 @@ def _no_input(*_):
     raise RuntimeError("input() is not available in the notebook")
 
 
+# a package named alone (no version, no option), maybe with extras
+_BARE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?$")
+
+
+def _installed(packages):
+    """The version of each package, when all are named alone and installed
+    (else None: pip decides)."""
+    from importlib import metadata
+
+    versions = []
+    for p in packages:
+        m = _BARE.match(p)
+        if not m:
+            return None
+        try:
+            versions.append(f"{m[1]} {metadata.version(m[1])}")
+        except metadata.PackageNotFoundError:
+            return None
+    return versions
+
+
 def _pip_install(packages):
     """`%pip install` in a cell (in the browser, WEPANET installs the
-    packages before the cell reaches Python)."""
+    packages before the cell reaches Python). Packages already installed
+    are not asked of pip again, each time the cell runs."""
     if wepanet.in_browser:
         print("Installed " + ", ".join(packages))
+        return
+    have = _installed(packages)
+    if have:
+        print("Already installed: " + ", ".join(have))
         return
     import subprocess
 
@@ -505,23 +532,137 @@ def _plots_ready():
         m.mpl, m.plt, m.cm = matplotlib, plt, cm
 
 
+# the most points of a figure's plots sent for its hover (a network's map
+# can have far more: its axes still tell where the pointer is)
+_HOVER_POINTS = 60000
+
+
+def _finite(pairs):
+    """[x, y] pairs of floats, without those that are not finite."""
+    out = []
+    for p in pairs:
+        try:
+            x, y = float(p[0]), float(p[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if math.isfinite(x) and math.isfinite(y):
+            out.append([x, y])
+    return out
+
+
+def _axes_data(fig, renderer, box):
+    """What the figure's plain axes show, for the pointer over its picture
+    (cropped to `box`, in inches): each axes' place in the picture (0 to 1,
+    from its top left), its limits, scales and labels, and the points of its
+    lines, scatters and bars (in data units)."""
+    from matplotlib.collections import PathCollection
+    from matplotlib.colors import to_hex
+    from matplotlib.container import BarContainer
+
+    def color(c):
+        try:
+            return to_hex(c)
+        except (TypeError, ValueError):
+            return "#808080"
+
+    def label(artist):
+        name = str(artist.get_label() or "")
+        return "" if name.startswith("_") else name
+
+    out = []
+    total = 0
+    for ax in fig.get_axes():
+        if ax.name != "rectilinear" or not ax.get_visible():
+            continue
+        e = ax.get_window_extent(renderer)
+        rect = [
+            (e.x0 / fig.dpi - box.x0) / box.width,
+            (box.y1 - e.y1 / fig.dpi) / box.height,
+            (e.x1 / fig.dpi - box.x0) / box.width,
+            (box.y1 - e.y0 / fig.dpi) / box.height,
+        ]
+        series = []
+        for line in ax.get_lines():
+            if line.get_visible():
+                series.append((label(line), color(line.get_color()), line.get_xydata()))
+        for c in ax.collections:
+            if (
+                isinstance(c, PathCollection)
+                and c.get_visible()
+                and c.get_offset_transform() == ax.transData
+            ):
+                fc = c.get_facecolors()
+                series.append((label(c), color(fc[0] if len(fc) else "#808080"), c.get_offsets()))
+        for bars in ax.containers:
+            if not isinstance(bars, BarContainer) or not bars.patches:
+                continue
+            # the middle of each bar's end
+            if bars.orientation == "horizontal":
+                ends = [(b.get_x() + b.get_width(), b.get_y() + b.get_height() / 2) for b in bars]
+            else:
+                ends = [(b.get_x() + b.get_width() / 2, b.get_y() + b.get_height()) for b in bars]
+            series.append((label(bars), color(bars.patches[0].get_facecolor()), ends))
+        plots = []
+        for name, col, points in series:
+            points = _finite(points)
+            if points:
+                plots.append({"label": name, "color": col, "points": points})
+                total += len(points)
+        limits = [float(v) for v in (*ax.get_xlim(), *ax.get_ylim())]
+        if not all(math.isfinite(v) for v in limits + rect):
+            continue
+        out.append(
+            {
+                "rect": rect,
+                "xlim": limits[:2],
+                "ylim": limits[2:],
+                "xlog": ax.get_xscale() == "log",
+                "ylog": ax.get_yscale() == "log",
+                "xlabel": ax.get_xlabel(),
+                "ylabel": ax.get_ylabel(),
+                "plots": plots,
+            }
+        )
+    if total > _HOVER_POINTS:
+        for a in out:
+            a["plots"] = []
+    return out
+
+
 def _figures(dpi):
-    """The figures the cell drew, as PNG in base64 at `dpi` (then closed)."""
+    """The figures the cell drew (then closed): each as PNG in base64 at
+    `dpi`, and what its axes show (see `_axes_data`), for the pointer."""
     plt = sys.modules.get("matplotlib.pyplot")
     if plt is None:
-        return []
+        return [], []
     import base64
 
-    images = []
+    images, axes = [], []
     for n in plt.get_fignums():
+        fig = plt.figure(n)
         buf = io.BytesIO()
+        data = []
         # Matplotlib's own deprecation warnings, while it draws
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            plt.figure(n).savefig(buf, format="png", dpi=dpi, bbox_inches="tight")
+            try:
+                # cropped as bbox_inches="tight" crops, to a box it then knows
+                import matplotlib
+
+                fig.draw_without_rendering()
+                renderer = fig._get_renderer()
+                pad = float(matplotlib.rcParams["savefig.pad_inches"])
+                box = fig.get_tightbbox(renderer).padded(pad)
+                fig.savefig(buf, format="png", dpi=dpi, bbox_inches=box)
+                data = _axes_data(fig, renderer, box)
+            except Exception:
+                buf = io.BytesIO()
+                data = []
+                fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight")
         images.append(base64.b64encode(buf.getvalue()).decode("ascii"))
+        axes.append(data)
     plt.close("all")
-    return images
+    return images, axes
 
 
 def _epyt_changes():
@@ -624,7 +765,7 @@ def run_cell(folder, source, reload, fresh=False, dpi=192):
     sys.stdout = sys.stderr = printed
     error = False
     result = None
-    images = []
+    images, axes = [], []
     network = None
     try:
         # EPyT (with what it needs: an epyt installed without numpy cannot
@@ -651,7 +792,7 @@ def run_cell(folder, source, reload, fresh=False, dpi=192):
             print(f"Install it with a cell: %pip install {_PACKAGES.get(e.name, e.name)}")
     finally:
         try:
-            images = _figures(dpi)
+            images, axes = _figures(dpi)
             network = _epyt_changes()
         except Exception:
             pass
@@ -668,6 +809,7 @@ def run_cell(folder, source, reload, fresh=False, dpi=192):
             "output": output,
             "result": result,
             "images": images,
+            "axes": axes,
             "error": error,
             "response": response,
             "network": network,
