@@ -145,6 +145,7 @@ mod tests {
         let manual = String::from_utf8_lossy(Doc::Manual.contents());
         for topic in [
             "Source Quality",
+            "Demand Categories",
             "Multi-Species Quality",
             "Water Quality Sources",
             "Using a Basemap",

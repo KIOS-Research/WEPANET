@@ -574,6 +574,14 @@ fn element_editor(app: &mut EpanetApp, ui: &mut Ui) {
                 }
                 continue;
             }
+            if p.key == props::PropKey::DemandCategories
+                && let Element::Node(i) = sel
+            {
+                if pick_row(ui, &label, &p.value) {
+                    crate::demands::open(app, i);
+                }
+                continue;
+            }
             // patterns and curves are chosen in EPANET-UI's selectors
             let pick = crate::forms::Pick::Prop(sel, p.key);
             if PATTERN_PROPS.contains(&p.name) {

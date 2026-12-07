@@ -331,7 +331,7 @@ fn crs_comment(line: &str) -> Option<String> {
 }
 
 /// A section line from its tokens and comment, as [`tokenize_line`] splits it.
-fn join_line(tokens: &[String], comment: &str) -> String {
+pub(crate) fn join_line(tokens: &[String], comment: &str) -> String {
     let mut l = format!(
         " {}",
         tokens
@@ -502,6 +502,7 @@ impl Network {
                 net.links[i].vertices.push(p);
             }
         }
+        net.read_primary_demands();
         Ok(net)
     }
 

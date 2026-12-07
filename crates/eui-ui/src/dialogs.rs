@@ -119,6 +119,7 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
         Dialog::Benchmarks => "WaterBenchmarkHub Networks",
         Dialog::PluginManager => "Plugin Manager",
         Dialog::Msx => "Multi-Species Quality Editor",
+        Dialog::DemandsEditor => "Demand Categories",
         Dialog::SourceEditor => "Source Quality Editor",
         Dialog::PatternSelector => "Time Pattern Selector",
         Dialog::PatternEditor => "Time Pattern Editor",
@@ -247,6 +248,7 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
                     Dialog::Benchmarks => crate::catalog::dialog(app, ui),
                     Dialog::PluginManager => crate::plugin_manager::dialog(app, ui),
                     Dialog::Msx => crate::msx::dialog(app, ui),
+                    Dialog::DemandsEditor => crate::demands::dialog(app, ui),
                     Dialog::SourceEditor => crate::source::dialog(app, ui),
                     Dialog::PatternSelector => crate::forms::pattern_selector(app, ui),
                     Dialog::PatternEditor => crate::forms::pattern_editor(app, ui),
@@ -282,10 +284,14 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
             ui.min_rect()
         };
         let bar = Rect::from_min_max(pos2(w.left(), top), pos2(w.right(), top + TITLE_H));
+        let caption = match &app.demands_edit {
+            Some(e) if dialog == Dialog::DemandsEditor => e.title(),
+            _ => title.to_string(),
+        };
         let clicked = title_bar(
             ui,
             bar,
-            title,
+            &caption,
             fill,
             resizable.then_some(maximized),
             closable,

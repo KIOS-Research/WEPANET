@@ -24,6 +24,8 @@ pub enum Pick {
     Option(&'static str, &'static str),
     /// The pattern of the source in the Source Editor.
     SourcePattern,
+    /// The pattern in a row of the Demand Categories editor.
+    DemandPattern(usize),
 }
 
 #[derive(Default)]
@@ -148,6 +150,12 @@ fn picked_value(app: &EpanetApp, pick: &Pick) -> String {
             .as_ref()
             .map(|e| e.pattern.clone())
             .unwrap_or_default(),
+        Pick::DemandPattern(row) => app
+            .demands_edit
+            .as_ref()
+            .and_then(|e| e.rows.get(*row))
+            .map(|r| r.pattern.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -178,16 +186,22 @@ fn assign(app: &mut EpanetApp, value: &str) {
                 e.pattern = value.to_string();
             }
         }
+        Pick::DemandPattern(row) => {
+            if let Some(r) = app.demands_edit.as_mut().and_then(|e| e.rows.get_mut(row)) {
+                r.pattern = value.to_string();
+            }
+        }
     }
 }
 
 /// Where a selector returns to when it closes.
 fn after_selector(app: &mut EpanetApp) -> bool {
-    if app.forms.pick == Pick::SourcePattern {
-        app.dialog = Dialog::SourceEditor;
-        return false;
-    }
-    true
+    app.dialog = match app.forms.pick {
+        Pick::SourcePattern => Dialog::SourceEditor,
+        Pick::DemandPattern(_) => Dialog::DemandsEditor,
+        _ => return true,
+    };
+    false
 }
 
 /// A list cell: its text on the left, highlighted when selected (EPANET-UI's

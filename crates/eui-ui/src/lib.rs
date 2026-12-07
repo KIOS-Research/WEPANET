@@ -9,6 +9,7 @@ mod basemap;
 mod calibration;
 mod catalog;
 mod data_view;
+mod demands;
 mod dialogs;
 mod dock;
 mod dxf;

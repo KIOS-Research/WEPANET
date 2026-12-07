@@ -167,6 +167,8 @@ pub enum Dialog {
     PluginManager,
     /// The project's EPANET-MSX file.
     Msx,
+    /// The Demand Categories of a junction.
+    DemandsEditor,
     /// EPANET-UI's Source Editor (a node's quality source).
     SourceEditor,
     PatternSelector,
@@ -590,6 +592,7 @@ pub struct EpanetApp {
     pub(crate) forms: crate::forms::FormsState,
     /// The Source Editor's working copy.
     pub(crate) source_edit: Option<crate::source::SourceEdit>,
+    pub(crate) demands_edit: Option<crate::demands::DemandsEdit>,
     /// The MSX text of the run in progress (its results need it).
     run_msx: Option<String>,
     pub(crate) inbox: Inbox,
@@ -707,6 +710,7 @@ impl EpanetApp {
             setup_job: None,
             msx: Default::default(),
             source_edit: None,
+            demands_edit: None,
             forms: Default::default(),
             run_msx: None,
             inbox: Inbox::default(),
@@ -1520,7 +1524,10 @@ impl EpanetApp {
         };
         self.checkpoint();
         match sel {
-            Element::Node(i) => self.net.nodes[i].fields = fields,
+            Element::Node(i) => {
+                self.net.nodes[i].fields = fields;
+                self.net.write_primary_demand(i);
+            }
             Element::Link(i) => {
                 // Keep the pipe's own length; paste the rest.
                 let keep = (self.net.links[i].kind == LinkKind::Pipe)

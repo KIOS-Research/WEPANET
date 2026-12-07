@@ -7,11 +7,13 @@
 //! * [`results`] – reader for EPANET's binary output (`.out`) file.
 //! * [`msx`]     – EPANET-MSX species and its binary output file.
 //! * [`analysis`] – quantities derived from results, for the reports.
+//! * [`demands`] – the demand categories of junctions.
 //! * [`units`]   – unit labels.
 //! * [`num`]     – numbers typed with a decimal comma.
 
 pub mod analysis;
 pub mod data;
+pub mod demands;
 pub mod msx;
 pub mod network;
 pub mod num;
@@ -20,6 +22,7 @@ pub mod results;
 pub mod units;
 
 pub use data::{CURVE_TYPES, DataCurve, TimePattern};
+pub use demands::DemandCategory;
 pub use msx::{MsxCoefficient, MsxFile, MsxModel, MsxResults, MsxSpecies};
 pub use network::{DataTable, Link, LinkKind, Network, Node, NodeKind};
 pub use results::{LinkExtra, LinkVar, NodeExtra, NodeVar, SimResults};

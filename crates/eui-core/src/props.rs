@@ -36,7 +36,7 @@ pub enum PropKey {
     Reaction(&'static str),
     /// `PUMP id KEYWORD value` line in [ENERGY] (EFFIC, PRICE, PATTERN).
     PumpEnergy(&'static str),
-    /// Number of [DEMANDS] categories (read only).
+    /// Number of demand categories (see [`Network::demands`]).
     DemandCategories,
 }
 
@@ -223,10 +223,10 @@ impl Network {
                 })
                 .and_then(|t| t.get(3).cloned())
                 .unwrap_or_default(),
-            PropKey::DemandCategories => {
-                let n = self.raw_lines("DEMANDS").filter(|t| eq(t, 0, id)).count();
-                if n == 0 { "1".into() } else { n.to_string() }
-            }
+            PropKey::DemandCategories => match e {
+                Element::Node(i) => self.demands(i).len().to_string(),
+                Element::Link(_) => String::new(),
+            },
         }
     }
 
@@ -272,6 +272,9 @@ impl Network {
                     fields.resize(k + 1, String::new());
                 }
                 fields[k] = value.to_string();
+                if let (Element::Node(i), 1 | 2) = (e, k) {
+                    self.write_primary_demand(i);
+                }
             }
             PropKey::PumpParam(kw) => {
                 if let Element::Link(i) = e {

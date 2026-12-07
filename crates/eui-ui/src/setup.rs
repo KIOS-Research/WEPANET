@@ -874,7 +874,6 @@ pub fn poll(app: &mut EpanetApp) {
             net.raw.push(s.clone());
         }
     }
-    restore_junction_demands(&mut net);
     convert_roughness(
         &mut net,
         job.roughness,
@@ -886,46 +885,6 @@ pub fn poll(app: &mut EpanetApp) {
     app.results = None;
     app.touch();
     app.status = "Project setup applied".into();
-}
-
-/// EPANET writes every demand to [DEMANDS]; a junction with a single demand
-/// gets it back on its own line (the same to EPANET), so the Property Editor
-/// shows it as Base Demand. With several categories the first one is shown.
-fn restore_junction_demands(net: &mut Network) {
-    let Some(sec) = net.raw.iter().position(|s| s.name == "DEMANDS") else {
-        return;
-    };
-    let entries: Vec<(usize, Vec<String>)> = net.raw[sec]
-        .lines
-        .iter()
-        .enumerate()
-        .filter_map(|(k, l)| {
-            let data = l.split(';').next().unwrap_or("");
-            let t: Vec<String> = data.split_whitespace().map(String::from).collect();
-            (t.len() >= 2).then_some((k, t))
-        })
-        .collect();
-    let mut remove = Vec::new();
-    for (k, t) in &entries {
-        let count = entries.iter().filter(|(_, u)| u[0] == t[0]).count();
-        let Some(i) = net.node_index(&t[0]) else {
-            continue;
-        };
-        let node = &mut net.nodes[i];
-        if node.kind != NodeKind::Junction || !node.field(1).is_empty() {
-            continue;
-        }
-        node.fields.resize(3, String::new());
-        node.fields[1] = t[1].clone();
-        node.fields[2] = t.get(2).cloned().unwrap_or_default();
-        if count == 1 {
-            remove.push(*k);
-        }
-    }
-    let lines = &mut net.raw[sec].lines;
-    for k in remove.into_iter().rev() {
-        lines.remove(k);
-    }
 }
 
 /// Changes pipe roughness for a new head loss formula (EPANET-UI's
@@ -960,18 +919,6 @@ fn convert_roughness(net: &mut Network, how: Roughness, old: &str, new: &str, de
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn demands_return_to_junction_lines() {
-        let mut net = Network::from_inp(eui_core::examples::NET1).unwrap();
-        let i = net.node_index("11").unwrap();
-        let demand = net.nodes[i].field(1).to_string();
-        net.nodes[i].fields[1].clear();
-        net.set_option("DEMANDS", "11", &format!("{demand} 1"));
-        restore_junction_demands(&mut net);
-        assert_eq!(net.nodes[i].field(1), demand);
-        assert_eq!(net.raw_lines("DEMANDS").count(), 0);
-    }
 
     #[test]
     fn roughness_round_trip() {
