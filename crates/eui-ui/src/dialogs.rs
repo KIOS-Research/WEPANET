@@ -184,7 +184,7 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
         // the version makes egui forget sizes remembered by earlier builds
         // (the Basemap source window had grown wide); maximized, it is
         // another window, so the normal one keeps its place and size
-        .id(egui::Id::new(("dialog", title, 2, maximized)))
+        .id(egui::Id::new(("dialog", title, 3, maximized)))
         .title_bar(false)
         .collapsible(false)
         // resizable by the edges and corners, down to the size of its content
@@ -1268,10 +1268,8 @@ pub struct LegendEdit {
     breaks: [String; 4],
     colors: [Color32; 5],
     framed: bool,
-    /// 0 the legend, 1 Interval Scale, 2 Color Palette.
-    page: u8,
-    min: String,
-    max: String,
+    /// Whether the color ramps are shown, to choose one.
+    ramps: bool,
     palette: usize,
     error: Option<String>,
 }
@@ -1296,45 +1294,36 @@ pub fn open_legend_editor(app: &mut EpanetApp, nodes: bool) {
     };
 }
 
-/// The range of the theme's current values, as EPANET-UI's Interval Scale
-/// offers it: tanks and reservoirs left out, flows and demands by magnitude.
-fn theme_range(app: &EpanetApp, nodes: bool) -> Option<(f64, f64)> {
+/// The theme's current values, as the legend's intervals are fitted to them:
+/// tanks and reservoirs left out, flows and demands by magnitude.
+fn theme_values(app: &EpanetApp, nodes: bool) -> Vec<f32> {
     use crate::style::{LinkTheme, NodeTheme};
-    let values: Vec<f64> = if nodes {
+    if nodes {
         let t = app.prefs.node_theme;
         (0..app.net.nodes.len())
             .filter(|&i| app.net.nodes[i].kind == NodeKind::Junction)
             .filter_map(|i| app.node_theme_value(i))
-            .map(|v| {
-                let v = v as f64;
-                match t {
-                    NodeTheme::BaseDemand | NodeTheme::Demand => v.abs(),
-                    NodeTheme::Pressure => v.max(0.01),
-                    _ => v,
-                }
+            .map(|v| match t {
+                NodeTheme::BaseDemand | NodeTheme::Demand => v.abs(),
+                NodeTheme::Pressure => v.max(0.01),
+                _ => v,
             })
             .collect()
     } else {
         let t = app.prefs.link_theme;
         (0..app.net.links.len())
             .filter_map(|i| app.link_theme_value(i))
-            .map(|v| {
-                let v = v as f64;
-                match t {
-                    LinkTheme::Flow | LinkTheme::Velocity | LinkTheme::Headloss => v.abs(),
-                    _ => v,
-                }
+            .map(|v| match t {
+                LinkTheme::Flow | LinkTheme::Velocity | LinkTheme::Headloss => v.abs(),
+                _ => v,
             })
             .collect()
-    };
-    let lo = values.iter().copied().fold(f64::INFINITY, f64::min);
-    let hi = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    lo.is_finite().then_some((lo, hi))
+    }
 }
 
-/// A column of five color boxes; returns the one clicked.
-fn color_bar(ui: &mut Ui, colors: &[Color32; 5], size: egui::Vec2) -> (Rect, Option<usize>) {
-    let (rect, _) = ui.allocate_exact_size(vec2(size.x, size.y * 5.0), Sense::hover());
+/// Five color boxes, one under the other in `rect`; returns the one clicked.
+fn color_bar(ui: &mut Ui, colors: &[Color32; 5], rect: Rect) -> Option<usize> {
+    let size = vec2(rect.width(), rect.height() / 5.0);
     let mut clicked = None;
     for (k, c) in colors.iter().enumerate() {
         let r = Rect::from_min_size(rect.min + vec2(0.0, size.y * k as f32), size);
@@ -1353,202 +1342,224 @@ fn color_bar(ui: &mut Ui, colors: &[Color32; 5], size: egui::Vec2) -> (Rect, Opt
             clicked = Some(k);
         }
     }
-    (rect, clicked)
+    clicked
 }
 
-/// EPANET-UI's Legend Editor: the colors on the left (click one to change
-/// it), the four interval boundaries beside them, and buttons for an
-/// automatic Interval Scale, a Color Palette, reversing the colors and
-/// framing the legend.
+/// The Legend Editor: the colors on the left (click one to change it), the
+/// four interval boundaries between the theme's name and its units, buttons
+/// that fit the intervals to the theme's values and change the colors, and
+/// on the right OK, Cancel, Help, the way to the Styling window and whether the legend is
+/// framed.
 fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
+    use crate::i18n::tr;
     let ctx = ui.ctx().clone();
-    let title = crate::i18n::tr(&if nodes {
-        app.node_theme_name(app.prefs.node_theme)
+    let (name, units) = if nodes {
+        let t = app.prefs.node_theme;
+        (app.node_theme_name(t), app.node_theme_units(t))
     } else {
-        app.link_theme_name(app.prefs.link_theme)
-    })
-    .to_string();
-    let range = theme_range(app, nodes);
-    let red = Color32::from_rgb(0xc0, 0x39, 0x2b);
-    let e = &mut app.legend_edit;
+        let t = app.prefs.link_theme;
+        (app.link_theme_name(t), app.link_theme_units(t))
+    };
     let mut close = false;
     let mut apply = false;
-    match e.page {
-        // Interval Scale
-        1 => {
-            ui.set_min_width(300.0);
-            ui.label(RichText::new(title).size(14.0));
-            ui.add_space(10.0);
-            egui::Grid::new("legend_scale")
-                .num_columns(2)
-                .spacing([20.0, 12.0])
-                .show(ui, |ui| {
-                    ui.label(crate::i18n::tr("Minimum"));
-                    ui.add(egui::TextEdit::singleline(&mut e.min).desired_width(110.0));
-                    ui.end_row();
-                    ui.label(crate::i18n::tr("Maximum"));
-                    ui.add(egui::TextEdit::singleline(&mut e.max).desired_width(110.0));
-                    ui.end_row();
-                });
-            if let Some(err) = &e.error {
-                ui.label(RichText::new(err).color(red));
-            }
-            ui.add_space(12.0);
-            match buttons(ui, &["Apply", "Cancel"]) {
-                Some(0) => match (eui_core::num::parse(&e.min), eui_core::num::parse(&e.max)) {
-                    (Some(lo), Some(hi)) if lo < hi => {
-                        e.breaks =
-                            crate::style::interval_scale(lo, hi).map(crate::style::fmt_break);
-                        e.error = None;
-                        e.page = 0;
-                    }
-                    _ => e.error = Some("Enter a minimum below the maximum".into()),
-                },
-                Some(_) => {
-                    e.error = None;
-                    e.page = 0;
-                }
-                None => {}
-            }
-        }
-        // Color Palette
-        2 => {
-            ui.set_min_width(300.0);
-            for (k, (name, colors)) in crate::style::PALETTES.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    crate::widgets::radio_value(ui, &mut e.palette, k, "");
-                    for c in colors {
-                        let (r, resp) = ui.allocate_exact_size(vec2(26.0, 18.0), Sense::click());
-                        ui.painter().rect(
-                            r,
-                            0.0,
-                            *c,
-                            Stroke::new(1.0, Color32::from_gray(90)),
-                            egui::StrokeKind::Inside,
-                        );
-                        if resp.clicked() {
-                            e.palette = k;
-                        }
-                    }
-                    ui.label(RichText::new(*name).weak());
-                });
-            }
-            ui.add_space(10.0);
-            match buttons(ui, &["OK", "Cancel"]) {
-                Some(0) => {
-                    e.colors = crate::style::PALETTES[e.palette].1;
-                    e.page = 0;
-                }
-                Some(_) => e.page = 0,
-                None => {}
-            }
-        }
-        // The legend
-        _ => {
-            ui.set_min_width(380.0);
-            let box_size = vec2(18.0, 34.0);
-            let mut picked = None;
-            ui.horizontal_top(|ui| {
-                ui.add_space(14.0);
-                ui.vertical(|ui| {
-                    ui.add_space(28.0);
-                    let (_, clicked) = color_bar(ui, &e.colors, box_size);
-                    picked = clicked;
-                });
-                ui.add_space(20.0);
-                ui.vertical(|ui| {
-                    ui.label(RichText::new(title).size(14.0));
-                    // each boundary sits beside the line between two colors
-                    ui.add_space(box_size.y - 12.0 - 6.0);
-                    for b in e.breaks.iter_mut() {
-                        ui.add_sized([110.0, 24.0], egui::TextEdit::singleline(b));
-                        ui.add_space(box_size.y - 24.0 - ui.spacing().item_spacing.y);
-                    }
-                });
-                ui.add_space(20.0);
-                ui.vertical(|ui| {
-                    ui.add_space(22.0);
-                    ui.spacing_mut().item_spacing.y = 10.0;
-                    // wide enough for the longer label, in any language
-                    let font = egui::TextStyle::Button.resolve(ui.style());
-                    let text_w = ["Color Palette", "Reverse Colors"]
-                        .map(|t| {
-                            let t = crate::i18n::tr(t).to_string();
-                            ui.fonts_mut(|f| {
-                                f.layout_no_wrap(t, font.clone(), Color32::WHITE).size().x
-                            })
-                        })
-                        .into_iter()
-                        .fold(0.0, f32::max);
-                    let w = [
-                        (text_w + 2.0 * ui.spacing().button_padding.x).max(130.0),
-                        28.0,
-                    ];
-                    if ui
-                        .add_enabled(
-                            range.is_some(),
-                            egui::Button::new(crate::i18n::tr("Interval Scale")),
-                        )
-                        .on_disabled_hover_text(crate::i18n::tr(
-                            "The theme has no values (run an analysis first)",
-                        ))
-                        .clicked()
-                        && let Some((lo, hi)) = range
-                    {
-                        e.min = crate::style::fmt_break(lo as f32);
-                        e.max = crate::style::fmt_break(hi as f32);
-                        e.error = None;
-                        e.page = 1;
-                    }
-                    if ui
-                        .add_sized(w, egui::Button::new(crate::i18n::tr("Color Palette")))
-                        .clicked()
-                    {
-                        e.page = 2;
-                    }
-                    if ui
-                        .add_sized(w, egui::Button::new(crate::i18n::tr("Reverse Colors")))
-                        .clicked()
-                    {
-                        e.colors.reverse();
-                    }
-                    crate::widgets::checkbox(ui, &mut e.framed, "Framed");
-                });
-            });
-            // Clicking a color opens a color picker for it.
-            let pick_id = egui::Id::new("legend_pick");
-            if let Some(k) = picked {
-                ctx.data_mut(|d| d.insert_temp(pick_id, k));
-            }
-            if let Some(k) = ctx.data(|d| d.get_temp::<usize>(pick_id)) {
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    egui::widgets::color_picker::color_picker_color32(
-                        ui,
-                        &mut e.colors[k],
-                        egui::widgets::color_picker::Alpha::Opaque,
+    // go on to the Styling window, with the legend as edited
+    let mut to_styling = false;
+    if app.legend_edit.ramps {
+        let e = &mut app.legend_edit;
+        ui.set_min_width(300.0);
+        for (k, (name, colors)) in crate::style::PALETTES.iter().enumerate() {
+            ui.horizontal(|ui| {
+                crate::widgets::radio_value(ui, &mut e.palette, k, "");
+                for c in colors {
+                    let (r, resp) = ui.allocate_exact_size(vec2(26.0, 18.0), Sense::click());
+                    ui.painter().rect(
+                        r,
+                        0.0,
+                        *c,
+                        Stroke::new(1.0, Color32::from_gray(90)),
+                        egui::StrokeKind::Inside,
                     );
-                    if ui.button(crate::i18n::tr("Done")).clicked() {
-                        ctx.data_mut(|d| d.remove::<usize>(pick_id));
+                    if resp.clicked() {
+                        e.palette = k;
                     }
-                });
+                }
+                ui.label(RichText::new(*name).weak());
+            });
+        }
+        ui.add_space(10.0);
+        match buttons(ui, &["OK", "Cancel"]) {
+            Some(0) => {
+                e.colors = crate::style::PALETTES[e.palette].1;
+                e.ramps = false;
             }
-            ui.add_space(10.0);
-            ui.label(crate::i18n::tr("Click on a color to change it."));
-            if let Some(err) = &e.error {
-                ui.label(RichText::new(err).color(red));
+            Some(_) => e.ramps = false,
+            None => {}
+        }
+        return false;
+    }
+
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let ink = ui.visuals().text_color();
+    let text_w = |text: &str| {
+        ctx.fonts_mut(|f| {
+            f.layout_no_wrap(text.to_string(), font.clone(), ink)
+                .size()
+                .x
+        })
+    };
+    // columns wide enough for their texts, in any language
+    let ramp = format!("{} …", tr("Color Ramp"));
+    let actions = [
+        tr("Equal Intervals"),
+        tr("Equal Quantiles"),
+        &ramp,
+        tr("Reverse Colors"),
+    ];
+    let hint = tr("Click on color you wish to change");
+    let (bar_w, field_w, band, button_h) = (14.0_f32, 84.0_f32, 34.0_f32, 26.0_f32);
+    let fields_x = bar_w + 8.0;
+    let actions_x = fields_x + field_w.max(text_w(tr(&name))) + 20.0;
+    let action_w = actions
+        .iter()
+        .map(|t| text_w(t) + 20.0)
+        .fold(120.0, f32::max)
+        .max(text_w(hint) + 20.0 - actions_x);
+    let line_x = actions_x + action_w + 16.0;
+    let side_x = line_x + 16.0;
+    let advanced = format!("{} …", tr("Advanced"));
+    let side = [tr("OK"), tr("Cancel"), tr("Help"), &advanced];
+    let side_w = side
+        .iter()
+        .map(|t| text_w(t) + 20.0)
+        .fold(84.0, f32::max)
+        .max(text_w(tr("Framed")) + 30.0);
+    let hint_y = 5.0 * band + 12.0;
+    let (area, _) =
+        ui.allocate_exact_size(vec2(side_x + side_w, hint_y + button_h), Sense::hover());
+    let at =
+        |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(area.min + vec2(x, y), vec2(w, h));
+
+    let e = &mut app.legend_edit;
+    // Clicking a color opens a color picker for it.
+    let pick_id = egui::Id::new("legend_pick");
+    if let Some(k) = color_bar(ui, &e.colors, at(0.0, 0.0, bar_w, 5.0 * band)) {
+        ctx.data_mut(|d| d.insert_temp(pick_id, k));
+    }
+    let paint = |text: &str, pos: egui::Pos2, align, color| {
+        ui.painter().text(pos, align, text, font.clone(), color);
+    };
+    paint(
+        tr(&name),
+        at(fields_x, 8.0, 0.0, 0.0).min,
+        Align2::LEFT_CENTER,
+        ink,
+    );
+    paint(
+        &units,
+        at(fields_x, 5.0 * band - 8.0, 0.0, 0.0).min,
+        Align2::LEFT_CENTER,
+        ink,
+    );
+    let hint_box = at(0.0, hint_y, actions_x + action_w, button_h);
+    ui.painter().rect(
+        hint_box,
+        0.0,
+        crate::style::HINT_BG,
+        Stroke::new(1.0, Color32::from_gray(60)),
+        egui::StrokeKind::Inside,
+    );
+    paint(
+        hint,
+        hint_box.center(),
+        Align2::CENTER_CENTER,
+        Color32::from_gray(30),
+    );
+    ui.painter().vline(
+        area.left() + line_x,
+        area.y_range(),
+        Stroke::new(1.0, Color32::from_gray(160)),
+    );
+    // each boundary sits beside the line between two colors
+    let row = |k: usize, h: f32| (k + 1) as f32 * band - h / 2.0;
+    for (k, b) in e.breaks.iter_mut().enumerate() {
+        ui.put(
+            at(fields_x, row(k, 24.0), field_w, 24.0),
+            egui::TextEdit::singleline(b),
+        );
+    }
+    crate::widgets::checkbox(
+        &mut ui.new_child(egui::UiBuilder::new().max_rect(at(side_x, hint_y, side_w, button_h))),
+        &mut e.framed,
+        "Framed",
+    );
+    let mut action = None;
+    for (k, text) in actions.into_iter().enumerate() {
+        let r = at(actions_x, row(k, button_h), action_w, button_h);
+        if ui.put(r, egui::Button::new(text)).clicked() {
+            action = Some(k);
+        }
+    }
+    for (k, text) in side.into_iter().enumerate() {
+        let r = at(side_x, k as f32 * (button_h + 12.0), side_w, button_h);
+        let mut resp = ui.put(r, egui::Button::new(text));
+        if k == 3 {
+            resp = resp.on_hover_text(tr(
+                "Any number of classes, color ramps and sizes, in the Styling window",
+            ));
+        }
+        if resp.clicked() {
+            match k {
+                0 => apply = true,
+                1 => close = true,
+                2 => crate::help::open(&ctx, "Map Legend"),
+                _ => {
+                    apply = true;
+                    to_styling = true;
+                }
             }
-            ui.add_space(10.0);
-            match buttons(ui, &["Help", "OK", "Cancel"]) {
-                Some(0) => crate::help::open(&ctx, "Map Legend"),
-                Some(1) => apply = true,
-                Some(_) => close = true,
-                None => {}
+        }
+    }
+    match action {
+        Some(k @ (0 | 1)) => {
+            let values = theme_values(app, nodes);
+            let breaks = if k == 0 {
+                crate::style::fitted_breaks(&values)
+            } else {
+                crate::style::quantile_breaks(values)
+            };
+            let e = &mut app.legend_edit;
+            e.error = None;
+            match breaks {
+                Some(b) => e.breaks = b.map(crate::style::fmt_break),
+                None => {
+                    e.error = Some(tr("The theme has no values (run an analysis first)").into())
+                }
             }
-            if close || apply {
+        }
+        Some(2) => app.legend_edit.ramps = true,
+        Some(_) => app.legend_edit.colors.reverse(),
+        None => {}
+    }
+    let e = &mut app.legend_edit;
+    if let Some(k) = ctx.data(|d| d.get_temp::<usize>(pick_id)) {
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            egui::widgets::color_picker::color_picker_color32(
+                ui,
+                &mut e.colors[k],
+                egui::widgets::color_picker::Alpha::Opaque,
+            );
+            if ui.button(tr("Done")).clicked() {
                 ctx.data_mut(|d| d.remove::<usize>(pick_id));
             }
-        }
+        });
+    }
+    if let Some(err) = &e.error {
+        ui.add_space(6.0);
+        ui.label(RichText::new(err).color(Color32::from_rgb(0xc0, 0x39, 0x2b)));
+    }
+    if close || apply {
+        ctx.data_mut(|d| d.remove::<usize>(pick_id));
     }
     if apply {
         // EPANET-UI: numbers, each no smaller than the one before
@@ -1570,6 +1581,10 @@ fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
                 let breaks = [v[0], v[1], v[2], v[3]];
                 let colors = e.colors.map(crate::app::rgb);
                 let framed = e.framed;
+                if to_styling {
+                    // Cancel there undoes the changes made here too
+                    app.prefs_backup = Some(app.prefs.clone());
+                }
                 let p = &mut app.prefs;
                 if nodes {
                     p.node_legends.insert(p.node_theme, Legend::new(breaks));
@@ -1579,6 +1594,16 @@ fn legend_editor(app: &mut EpanetApp, ui: &mut Ui, nodes: bool) -> bool {
                     p.link_legends.insert(p.link_theme, Legend::new(breaks));
                     p.link_colors = colors;
                     p.link_legend_framed = framed;
+                }
+                if to_styling {
+                    crate::styling::open_graduated(
+                        app,
+                        if nodes {
+                            crate::styling::Layer::Nodes
+                        } else {
+                            crate::styling::Layer::Links
+                        },
+                    );
                 }
                 close = true;
             }
@@ -2042,6 +2067,75 @@ mod tests {
             .1
     }
 
+    /// Equal Intervals and Equal Quantiles fit the boundaries to the theme's
+    /// values; OK puts them on the map.
+    #[test]
+    fn legend_editor_fits_the_intervals() {
+        let size = egui::vec2(1200.0, 800.0);
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        app.load_example("Net3", eui_core::examples::NET3);
+        open_legend_editor(&mut app, true);
+        let click = |app: &mut EpanetApp, text: &str| {
+            for _ in 0..3 {
+                frame(app, &ctx, size, Vec::new());
+            }
+            let pos = find(&frame(app, &ctx, size, Vec::new()), text).center();
+            frame(app, &ctx, size, vec![egui::Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                let event = egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                frame(app, &ctx, size, vec![event]);
+            }
+        };
+        let intervals = app.legend_edit.breaks.clone();
+        app.legend_edit.breaks = ["1", "2", "3", "4"].map(String::from);
+        click(&mut app, "Equal Intervals");
+        assert_eq!(app.legend_edit.breaks, intervals);
+        click(&mut app, "Equal Quantiles");
+        assert_ne!(app.legend_edit.breaks, intervals);
+        let colors = app.legend_edit.colors;
+        click(&mut app, "Reverse Colors");
+        assert_eq!(app.legend_edit.colors[0], colors[4]);
+        // the units stand under the last boundary, inside the window
+        let t = frame(&mut app, &ctx, size, Vec::new());
+        let units = app.node_theme_units(app.prefs.node_theme);
+        let last = find(&t, &app.legend_edit.breaks[3]);
+        assert!(find(&t, &units).top() >= last.bottom());
+        click(&mut app, "OK");
+        assert_eq!(app.dialog, Dialog::None);
+        // about as many junctions in each class
+        let legend = app.node_legend();
+        let values = theme_values(&app, true);
+        for k in 0..5 {
+            let n = values.iter().filter(|&&v| legend.class(v) == k).count();
+            let share = n as f32 / values.len() as f32;
+            assert!((0.1..0.3).contains(&share), "class {k}: {share}");
+        }
+
+        // Advanced takes the edits to the Styling window; Cancel there
+        // undoes them all
+        open_legend_editor(&mut app, true);
+        app.legend_edit.framed = false;
+        click(&mut app, "Advanced …");
+        assert_eq!(app.dialog, Dialog::Styling);
+        assert!(app.prefs.node_style.active());
+        assert!(!app.prefs.node_legend_framed);
+        click(&mut app, "Cancel");
+        assert_eq!(app.dialog, Dialog::None);
+        assert!(!app.prefs.node_style.active());
+        assert!(app.prefs.node_legend_framed);
+
+        // and the Styling window leads back to the legend of the theme
+        crate::styling::open(&mut app, crate::styling::Layer::Nodes);
+        click(&mut app, "Legend Editor …");
+        assert_eq!(app.dialog, Dialog::NodeLegend);
+        assert!(app.prefs_backup.is_none());
+    }
+
     /// The Welcome Page is in the interface language.
     #[test]
     fn welcome_is_translated() {
@@ -2137,7 +2231,7 @@ mod tests {
 
     /// The rectangle of a dialog's window.
     fn window_rect(ctx: &egui::Context, title: &str, maximized: bool) -> Rect {
-        let id = egui::Id::new(("dialog", title, 2, maximized));
+        let id = egui::Id::new(("dialog", title, 3, maximized));
         ctx.memory(|m| m.area_rect(id)).expect("no window")
     }
 

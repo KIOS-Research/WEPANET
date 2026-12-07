@@ -306,6 +306,15 @@ pub fn fitted_breaks(values: &[f32]) -> Option<[f32; 4]> {
     Some(interval_scale(lo, hi))
 }
 
+/// Legend breaks that put about as many of the `values` in each of the five
+/// classes. None without values.
+pub fn quantile_breaks(mut values: Vec<f32>) -> Option<[f32; 4]> {
+    values.retain(|v| v.is_finite());
+    values.sort_by(f32::total_cmp);
+    let last = values.len().checked_sub(1)?;
+    Some([1, 2, 3, 4].map(|k| values[last * k / 5]))
+}
+
 fn default_colors() -> [Color32; 5] {
     RAMP
 }
@@ -660,6 +669,14 @@ mod tests {
         assert_eq!(l.color(60.0), RAMP[2]);
         assert_eq!(l.color(150.0), RAMP[4]);
         assert_eq!(l.color(-60.0), RAMP[0], "a negative pressure is the lowest");
+    }
+
+    #[test]
+    fn quantiles_split_the_values_evenly() {
+        let values = (0..=10).rev().map(|v| (v * v) as f32).collect();
+        assert_eq!(quantile_breaks(values), Some([4.0, 16.0, 36.0, 64.0]));
+        assert_eq!(quantile_breaks(vec![3.0]), Some([3.0; 4]));
+        assert_eq!(quantile_breaks(vec![]), None);
     }
 
     #[test]

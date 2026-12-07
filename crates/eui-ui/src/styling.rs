@@ -831,6 +831,17 @@ pub fn open(app: &mut EpanetApp, layer: Layer) {
     app.dialog = Dialog::Styling;
 }
 
+/// Opens Map > Styling from a layer's Legend Editor: a layer still colored
+/// by its theme's legend starts with a graduated style of the same theme.
+pub fn open_graduated(app: &mut EpanetApp, layer: Layer) {
+    let s = style_mut(app, layer);
+    if !s.active() {
+        s.renderer = Renderer::Graduated;
+        *legend_visible(app, layer) = true;
+    }
+    open(app, layer);
+}
+
 /// Loads a saved style, for the layer shown in the Styling window.
 pub fn load(app: &mut EpanetApp, name: &str, bytes: &[u8]) {
     match serde_json::from_slice::<Style>(bytes) {
@@ -986,6 +997,12 @@ pub fn panel(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 }))
                 .weak(),
             );
+            ui.add_space(6.0);
+            if ui.button(format!("{} …", tr("Legend Editor"))).clicked() {
+                app.prefs_backup = None;
+                crate::dialogs::open_legend_editor(app, layer == Layer::Nodes);
+                return false;
+            }
         }
         Renderer::Single => {
             egui::Grid::new("styling_single")
