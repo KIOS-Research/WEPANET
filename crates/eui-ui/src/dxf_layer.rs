@@ -1,14 +1,15 @@
 //! Map layers of DXF drawings: the lines of a drawing layer with their
-//! entities' attributes, kept with the map layer (and in the project file),
-//! drawn in the network's coordinates (closed lines as filled polygons),
-//! found by Identify and listed in an attribute table.
+//! entities' attributes, and its texts, kept with the map layer (and in the
+//! project file), drawn in the network's coordinates (closed lines as filled
+//! polygons, texts as labels), found by Identify and listed in an attribute
+//! table.
 
 use std::sync::Arc;
 
 use egui::{Color32, Pos2, Rect, Sense, Shape, Ui, pos2, vec2};
 
 use crate::app::EpanetApp;
-use crate::dxf::{Entity, Kind};
+use crate::dxf::{Entity, Kind, Text};
 use crate::layers::{MapLayer, Service};
 
 /// The lines of a DXF layer, in the network's coordinates, with the box of
@@ -23,10 +24,14 @@ pub struct LineSet {
     closed: Vec<bool>,
     pub has_polygons: bool,
     pub bounds: Option<[f64; 4]>,
+    /// The layer's texts, shown as labels.
+    pub texts: Vec<Text>,
 }
 /// Marks the project file's lines with their entities (older ones have only
-/// the lines).
+/// the lines)...
 const MAGIC: &[u8; 4] = b"DXL2";
+/// ...and then the texts.
+const MAGIC_TEXTS: &[u8; 4] = b"DXL3";
 /// The attribute table's columns.
 pub const COLUMNS: [&str; 9] = [
     "Type",
@@ -78,7 +83,18 @@ impl LineSet {
             closed,
             has_polygons,
             bounds,
+            texts: Vec::new(),
         }
+    }
+
+    /// With the layer's texts, which the bounds then take in.
+    pub fn with_texts(mut self, texts: Vec<Text>) -> Self {
+        for t in &texts {
+            let [x, y] = t.at;
+            self.bounds = Some(union(self.bounds, [x, y, x, y]));
+        }
+        self.texts = texts;
+        self
     }
 
     pub fn len(&self) -> usize {
@@ -211,13 +227,14 @@ impl LineSet {
         out
     }
 
-    /// The lines and their entities as bytes for the project file: a mark,
-    /// the number of lines, for each the number of its points and their x, y,
-    /// then for each its entity (little-endian numbers).
+    /// The lines, their entities and the texts as bytes for the project
+    /// file: a mark, the number of lines, for each the number of its points
+    /// and their x, y, then for each its entity, then the number of texts and
+    /// each text (little-endian numbers).
     pub fn to_bytes(&self) -> Vec<u8> {
         let n: usize = self.lines.iter().map(|l| 4 + 16 * l.len()).sum();
         let mut out = Vec::with_capacity(8 + n + 40 * self.entities.len());
-        out.extend(MAGIC);
+        out.extend(MAGIC_TEXTS);
         out.extend((self.lines.len() as u32).to_le_bytes());
         for l in &self.lines {
             out.extend((l.len() as u32).to_le_bytes());
@@ -238,12 +255,21 @@ impl LineSet {
             text(&mut out, &e.handle);
             text(&mut out, &e.linetype);
         }
+        out.extend((self.texts.len() as u32).to_le_bytes());
+        for t in &self.texts {
+            for v in [t.at[0], t.at[1], t.height, t.rotation] {
+                out.extend(v.to_le_bytes());
+            }
+            out.extend([t.h_align, t.v_align]);
+            text(&mut out, &t.text);
+        }
         out
     }
 
     pub fn from_bytes(b: &[u8]) -> Option<Self> {
         let mut r = Reader { b, at: 0 };
-        let with_entities = b.starts_with(MAGIC);
+        let with_texts = b.starts_with(MAGIC_TEXTS);
+        let with_entities = with_texts || b.starts_with(MAGIC);
         if with_entities {
             r.at = MAGIC.len();
         }
@@ -280,7 +306,27 @@ impl LineSet {
                 });
             }
         }
-        Some(LineSet::new(lines, entities))
+        let mut texts = Vec::new();
+        if with_texts {
+            let n = r.u32()?;
+            texts.reserve(n.min(b.len() / 40));
+            for _ in 0..n {
+                let mut v = [0.0; 4];
+                for x in &mut v {
+                    *x = f64_at(r.take(8)?);
+                }
+                let align = r.take(2)?;
+                texts.push(Text {
+                    at: [v[0], v[1]],
+                    height: v[2],
+                    rotation: v[3],
+                    h_align: align[0].min(2),
+                    v_align: align[1].min(2),
+                    text: r.text()?,
+                });
+            }
+        }
+        Some(LineSet::new(lines, entities).with_texts(texts))
     }
 }
 
@@ -490,6 +536,79 @@ pub fn draw_run(
             Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
             Color32::WHITE,
         );
+    }
+    draw_texts(layers, view, painter, rect);
+}
+
+/// Labels smaller than this (pixels high) are left out: at a small scale
+/// they would only cloud the map.
+const MIN_LABEL: f32 = 6.0;
+/// With more labels than this in view, none is drawn until the map is
+/// zoomed in: so many would only cover one another, and slow the map down.
+const MAX_LABELS: usize = 1500;
+/// The font sizes labels are drawn in: the one nearest a text's size on the
+/// map. A few fixed sizes keep the font's glyphs from being drawn again at
+/// every step of a zoom.
+const LABEL_SIZES: [f32; 10] = [8.0, 10.0, 12.0, 14.0, 17.0, 20.0, 24.0, 30.0, 38.0, 48.0];
+
+/// The font size for a text whose capitals are `px` pixels high (they are
+/// about 0.7 of the font size).
+fn label_size(px: f32) -> f32 {
+    let want = px / 0.7;
+    LABEL_SIZES
+        .into_iter()
+        .min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs()))
+        .unwrap_or(12.0)
+}
+
+/// Draws the layers' texts at their size on the map, turned as in the
+/// drawing, in the layer's color.
+fn draw_texts(
+    layers: &[&MapLayer],
+    view: &crate::map::MapView,
+    painter: &egui::Painter,
+    rect: Rect,
+) {
+    let clip = painter.clip_rect().intersect(rect);
+    // the texts in view, big enough to read: (layer, text, where, font size)
+    let mut shown = Vec::new();
+    for (k, layer) in layers.iter().enumerate().filter(|(_, l)| l.labels) {
+        for t in &layer.lines.0.texts {
+            let px = (t.height * view.scale) as f32;
+            if px < MIN_LABEL {
+                continue;
+            }
+            let at = view.to_screen(rect, t.at);
+            let size = label_size(px);
+            // far off the view, whatever its length
+            if !clip.expand(size * (2.0 + t.text.len() as f32)).contains(at) {
+                continue;
+            }
+            if shown.len() == MAX_LABELS {
+                return;
+            }
+            shown.push((k, t, at, size));
+        }
+    }
+    for (k, t, at, size) in shown {
+        let layer = layers[k];
+        let [r, g, b] = layer.color;
+        let color = Color32::from_rgb(r, g, b).gamma_multiply(layer.opacity.clamp(0.0, 1.0));
+        let galley = painter.layout(
+            t.text.clone(),
+            egui::FontId::proportional(size),
+            color,
+            f32::INFINITY,
+        );
+        let s = galley.size();
+        let offset = vec2(
+            -s.x * f32::from(t.h_align) / 2.0,
+            -s.y * (1.0 - f32::from(t.v_align) / 2.0),
+        );
+        // counter-clockwise in the drawing is clockwise on screen (y down)
+        let angle = -(t.rotation.to_radians() as f32);
+        let pos = at + egui::emath::Rot2::from_angle(angle) * offset;
+        painter.add(egui::epaint::TextShape::new(pos, galley, color).with_angle(angle));
     }
 }
 
@@ -983,15 +1102,114 @@ mod tests {
                 elevation: Some(12.5),
                 thickness: None,
             }],
-        );
-        let back = LineSet::from_bytes(&set.to_bytes()).unwrap();
+        )
+        .with_texts(vec![Text {
+            text: "Tank Ω\nLevel".into(),
+            at: [40.0, 50.0],
+            height: 2.5,
+            rotation: 30.0,
+            h_align: 1,
+            v_align: 2,
+        }]);
+        let bytes = set.to_bytes();
+        let back = LineSet::from_bytes(&bytes).unwrap();
         assert_eq!(back.lines, set.lines);
         assert_eq!(back.entities, set.entities);
+        assert_eq!(back.texts, set.texts);
+        assert_eq!(back.bounds, Some([0.0, 0.0, 40.0, 50.0]));
         assert!(LineSet::from_bytes(b"DXL2\x05\0\0\0").is_none());
+        // a file of an earlier version: lines and entities, no texts
+        let mut old = bytes.clone();
+        old[..4].copy_from_slice(b"DXL2");
+        let end = old.len() - (4 + 4 * 8 + 2 + 4 + "Tank Ω\nLevel".len());
+        old.truncate(end);
+        let back = LineSet::from_bytes(&old).unwrap();
+        assert_eq!((back.entities, back.texts.len()), (set.entities.clone(), 0));
     }
 
     /// A filled square: its outline in the layer's color, inside a light
     /// shade of it, outside nothing; without the fill, only the outline.
+    #[test]
+    fn draws_texts_as_labels() {
+        let text = |at: [f64; 2], height: f64| Text {
+            text: "P-1".into(),
+            at,
+            height,
+            rotation: 90.0,
+            ..Default::default()
+        };
+        let layer = MapLayer {
+            service: Service::Dxf,
+            color: [0, 0, 255],
+            lines: Lines(Arc::new(LineSet::new(Vec::new(), Vec::new()).with_texts(
+                vec![
+                    text([10.0, 0.0], 7.0),
+                    // too small at this scale
+                    text([0.0, 0.0], 0.5),
+                    // far outside the view
+                    text([5000.0, 0.0], 7.0),
+                ],
+            ))),
+            ..Default::default()
+        };
+        let mut view = crate::map::MapView::default();
+        view.center = [0.0, 0.0];
+        view.scale = 2.0;
+        let ctx = egui::Context::default();
+        let rect = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 400.0));
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            draw_texts(&[&layer], &view, &ui.painter_at(rect), rect);
+        });
+        out.textures_delta.clear();
+        let labels: Vec<&egui::epaint::TextShape> = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Text(t) => Some(t),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels.len(), 1);
+        let t = labels[0];
+        assert_eq!(t.galley.text(), "P-1");
+        assert_eq!(t.override_text_color, None);
+        // 7 units at 2 points a unit: 14 points high capitals
+        assert!((t.galley.job.sections[0].format.font_id.size - 20.0).abs() < 0.01);
+        // turned a quarter counter-clockwise, its bottom left at the point
+        assert!((t.angle + std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+        let at = view.to_screen(rect, [10.0, 0.0]);
+        let h = t.galley.size().y;
+        assert!((t.pos.x - (at.x - h)).abs() < 0.01 && (t.pos.y - at.y).abs() < 0.01);
+
+        // labels turned off in the Map Layers panel
+        let off = MapLayer {
+            labels: false,
+            lines: layer.lines.clone(),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            draw_texts(&[&off], &view, &ui.painter_at(rect), rect);
+        });
+        out.textures_delta.clear();
+        assert!(!out.shapes.iter().any(|s| matches!(s.shape, Shape::Text(_))));
+
+        // too many in view: none, until the map is zoomed in
+        let many = (0..=MAX_LABELS)
+            .map(|i| text([i as f64 * 0.01, 0.0], 7.0))
+            .collect();
+        let layer = MapLayer {
+            lines: Lines(Arc::new(
+                LineSet::new(Vec::new(), Vec::new()).with_texts(many),
+            )),
+            ..layer
+        };
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            draw_texts(&[&layer], &view, &ui.painter_at(rect), rect);
+        });
+        out.textures_delta.clear();
+        assert!(!out.shapes.iter().any(|s| matches!(s.shape, Shape::Text(_))));
+    }
+
     #[test]
     fn rasterizes_lines_and_fills() {
         let mut layer = MapLayer {

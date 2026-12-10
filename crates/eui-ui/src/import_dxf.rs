@@ -17,6 +17,8 @@ pub struct DxfImport {
     drawing: Option<Drawing>,
     /// The number of lines on each layer of the drawing.
     counts: Vec<usize>,
+    /// The number of texts on each layer (map layers show them as labels).
+    text_counts: Vec<usize>,
     /// Counts the drawings read, to tell the preview of one from another's.
     generation: u64,
     /// The layers ticked for import.
@@ -29,6 +31,9 @@ pub struct DxfImport {
     /// Add the ticked layers to the map as map layers, in one group, rather
     /// than import their lines as pipes.
     as_map_layers: bool,
+    /// With map layers, the drawing's texts too, as labels (off at first:
+    /// a large drawing has many).
+    with_texts: bool,
     error: Option<String>,
     inbox: Inbox,
 }
@@ -40,6 +45,7 @@ impl Default for DxfImport {
             name: String::new(),
             drawing: None,
             counts: Vec::new(),
+            text_counts: Vec::new(),
             generation: 0,
             chosen: Vec::new(),
             units: 0,
@@ -47,7 +53,8 @@ impl Default for DxfImport {
             snap_feet: false,
             compute_lengths: true,
             add_to_project: true,
-            as_map_layers: false,
+            as_map_layers: true,
+            with_texts: false,
             error: None,
             inbox: Inbox::default(),
         }
@@ -80,9 +87,16 @@ fn chosen_lines(s: &DxfImport) -> Vec<&[[f64; 2]]> {
     })
 }
 
-/// Whether a ticked layer has lines.
+/// Whether the texts go in too: as labels of map layers, when asked for.
+fn texts_wanted(s: &DxfImport) -> bool {
+    s.as_map_layers && s.with_texts
+}
+
+/// Whether a ticked layer has lines (or texts, when they go in).
 fn any_chosen(s: &DxfImport) -> bool {
-    s.chosen.iter().zip(&s.counts).any(|(c, n)| *c && *n > 0)
+    let has = |v: &[usize], k: usize| v.get(k).is_some_and(|n| *n > 0);
+    (0..s.chosen.len())
+        .any(|k| s.chosen[k] && (has(&s.counts, k) || (texts_wanted(s) && has(&s.text_counts, k))))
 }
 
 /// Identifies the drawing and the ticked layers, for the preview.
@@ -106,6 +120,7 @@ fn layers_page(ui: &mut Ui, s: &mut DxfImport) {
                     s.name.clear();
                     s.drawing = None;
                     s.counts.clear();
+                    s.text_counts.clear();
                     s.chosen.clear();
                 }
                 FileAction::None => {}
@@ -129,16 +144,21 @@ fn layers_page(ui: &mut Ui, s: &mut DxfImport) {
             );
             let mut list = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(6.0)));
             if let Some(d) = &s.drawing {
-                let counts = &s.counts;
                 egui::ScrollArea::vertical()
                     .id_salt("dxf_layers")
                     .auto_shrink(false)
                     .show(&mut list, |ui| {
                         for (k, name) in d.layers.iter().enumerate() {
-                            let label = format!("{name}  ({})", trf("{} lines", &[&counts[k]]));
+                            let mut what = trf("{} lines", &[&s.counts[k]]);
+                            if s.text_counts[k] > 0 {
+                                what = format!("{what}, {}", trf("{} texts", &[&s.text_counts[k]]));
+                            }
                             ui.add_enabled(
-                                counts[k] > 0,
-                                crate::widgets::Checkbox::new(&mut s.chosen[k], label),
+                                s.counts[k] > 0 || s.text_counts[k] > 0,
+                                crate::widgets::Checkbox::new(
+                                    &mut s.chosen[k],
+                                    format!("{name}  ({what})"),
+                                ),
                             );
                         }
                     });
@@ -147,8 +167,8 @@ fn layers_page(ui: &mut Ui, s: &mut DxfImport) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 16.0;
                     if wizard::link_label(ui, "Select All", true) {
-                        for (c, n) in s.chosen.iter_mut().zip(s.counts.iter().copied()) {
-                            *c = n > 0;
+                        for k in 0..s.chosen.len() {
+                            s.chosen[k] = s.counts[k] > 0 || s.text_counts[k] > 0;
                         }
                     }
                     if wizard::link_label(ui, "Select None", true) {
@@ -173,6 +193,13 @@ fn options_page(ui: &mut Ui, s: &mut DxfImport) {
             ui,
             &mut s.as_map_layers,
             "Add as Map Layers (one group, a layer for each drawing layer)",
+        );
+    });
+    wizard::option_row(ui, "", 0.0, |ui| {
+        ui.add_space(24.0);
+        ui.add_enabled(
+            s.as_map_layers,
+            crate::widgets::Checkbox::new(&mut s.with_texts, "Include the texts as labels"),
         );
     });
     // the options below are for pipes
@@ -220,6 +247,7 @@ fn choose(s: &mut DxfImport, name: String, d: Drawing) {
         s.units = MapUnits::ALL.iter().position(|m| *m == u).unwrap_or(0);
     }
     s.counts = d.counts();
+    s.text_counts = d.text_counts();
     s.chosen = s.counts.iter().map(|n| *n > 0).collect();
     s.generation += 1;
     s.name = name;
@@ -303,7 +331,7 @@ fn add_map_layers(app: &mut EpanetApp) -> Result<String, String> {
     use crate::layers::{DXF_COLORS, LineSet, Lines, MapLayer, Service};
     let s = app.dxf_import.as_mut().ok_or("nothing to import")?;
     if !any_chosen(s) {
-        return Err("Select one or more layers with lines".into());
+        return Err("Select one or more layers with lines or texts".into());
     }
     let d = s.drawing.take().ok_or("Select a DXF file")?;
     let group = s
@@ -311,23 +339,33 @@ fn add_map_layers(app: &mut EpanetApp) -> Result<String, String> {
         .rsplit_once('.')
         .map_or(s.name.as_str(), |(stem, _)| stem)
         .to_string();
-    // each layer's lines and their entities
-    type Parts = (Vec<Vec<[f64; 2]>>, Vec<crate::dxf::Entity>);
+    // each layer's lines, their entities and its texts
+    type Parts = (
+        Vec<Vec<[f64; 2]>>,
+        Vec<crate::dxf::Entity>,
+        Vec<crate::dxf::Text>,
+    );
     let mut per_layer: Vec<Parts> = vec![Default::default(); d.layers.len()];
+    let chosen = |l: usize| s.chosen.get(l).copied().unwrap_or(false);
     let mut entities = d.entities.into_iter();
     for (l, pts) in d.lines {
         let e = entities.next().unwrap_or_default();
-        if s.chosen.get(l).copied().unwrap_or(false) {
+        if chosen(l) {
             per_layer[l].0.push(pts);
             per_layer[l].1.push(e);
         }
     }
+    for (l, t) in d.texts {
+        if texts_wanted(s) && chosen(l) {
+            per_layer[l].2.push(t);
+        }
+    }
     let mut added = Vec::new();
-    for (k, (name, (lines, entities))) in d.layers.into_iter().zip(per_layer).enumerate() {
-        if lines.is_empty() {
+    for (k, (name, (lines, entities, texts))) in d.layers.into_iter().zip(per_layer).enumerate() {
+        if lines.is_empty() && texts.is_empty() {
             continue;
         }
-        let set = LineSet::new(lines, entities);
+        let set = LineSet::new(lines, entities).with_texts(texts);
         added.push(MapLayer {
             name,
             service: Service::Dxf,
@@ -441,40 +479,91 @@ pub(crate) mod tests {
 
     /// With "Add as Map Layers" the ticked layers become map layers in a
     /// group named after the file, the network stays as it was, and a
-    /// project file keeps their lines.
+    /// project file keeps their lines and texts.
     #[test]
     fn adds_the_layers_as_a_group_of_map_layers() {
         use crate::layers::Service;
         let mut app = app();
         open(&mut app);
         set_tab(&mut app, 1);
-        app.dxf_import.as_mut().unwrap().as_map_layers = true;
+        let s = app.dxf_import.as_mut().unwrap();
+        s.as_map_layers = true;
+        // the texts only when asked for: the layer of texts is ticked then
+        s.with_texts = true;
+        s.chosen = vec![true, true, true];
         let msg = add_map_layers(&mut app).unwrap();
-        assert_eq!(msg, "Added 2 map layers in network");
+        assert_eq!(msg, "Added 3 map layers in network");
         assert!(app.net.links.is_empty());
         let layers = &app.prefs.map_layers;
         // the drawing's first layer on top of the panel, i.e. last
         let names: Vec<&str> = layers.iter().map(|l| l.name.as_str()).collect();
-        assert_eq!(names, ["MAINS", "PIPES"]);
+        assert_eq!(names, ["MAINS", "TEXT", "PIPES"]);
         assert!(
             layers
                 .iter()
                 .all(|l| l.group == "network" && l.service == Service::Dxf)
         );
-        assert_eq!(layers[1].lines.0.lines.len(), 2);
+        let pipes = &layers[2].lines.0;
+        assert_eq!(pipes.lines.len(), 2);
         // each line keeps its entity
-        assert_eq!(layers[1].lines.0.cell(0, 0), "LINE");
-        assert_eq!(layers[1].lines.0.cell(1, 0), "LWPOLYLINE");
-        assert_eq!(layers[1].lines.0.bounds, Some([0.0, 0.0, 200.0, 80.0]));
-        assert_ne!(layers[0].color, layers[1].color);
+        assert_eq!(pipes.cell(0, 0), "LINE");
+        assert_eq!(pipes.cell(1, 0), "LWPOLYLINE");
+        assert_eq!(pipes.bounds, Some([0.0, 0.0, 200.0, 80.0]));
+        // a layer of texts only
+        let text = &layers[1].lines.0;
+        assert!(text.lines.is_empty());
+        assert_eq!(text.texts[0].text, "Pump station");
+        assert_eq!(text.bounds, Some([5.0, 5.0, 5.0, 5.0]));
+        assert_ne!(layers[0].color, layers[2].color);
         assert!(app.unsaved());
 
         let bytes = crate::project::write(&app).unwrap();
         let o = crate::project::read(&bytes).unwrap();
         let back = &o.project.map_layers;
-        assert_eq!(back.len(), 2);
-        assert_eq!(back[1].lines.0.lines, layers[1].lines.0.lines);
-        assert_eq!(back[0].lines.0.lines, layers[0].lines.0.lines);
+        assert_eq!(back.len(), 3);
+        for (b, l) in back.iter().zip(layers) {
+            assert_eq!(b.lines.0.lines, l.lines.0.lines);
+            assert_eq!(b.lines.0.texts, l.lines.0.texts);
+        }
+    }
+
+    /// Texts alone are not pipes: a layer of texts is enough only for map layers.
+    #[test]
+    fn texts_only_go_into_map_layers() {
+        let mut app = app();
+        open(&mut app);
+        set_tab(&mut app, 0);
+        let s = app.dxf_import.as_mut().unwrap();
+        // the layers with lines are ticked at first
+        assert_eq!(s.chosen, [true, false, true]);
+        s.chosen = vec![false, true, false];
+        assert!(!any_chosen(s));
+        s.as_map_layers = true;
+        assert!(!any_chosen(s));
+        s.with_texts = true;
+        assert!(any_chosen(s));
+    }
+
+    /// The layers go into map layers at first, without their texts unless
+    /// they are asked for.
+    #[test]
+    fn map_layers_leave_out_the_texts_at_first() {
+        let mut app = app();
+        open(&mut app);
+        set_tab(&mut app, 1);
+        let s = app.dxf_import.as_mut().unwrap();
+        assert!(s.as_map_layers && !s.with_texts);
+        s.chosen = vec![true, true, true];
+        assert_eq!(
+            add_map_layers(&mut app).unwrap(),
+            "Added 2 map layers in network"
+        );
+        assert!(
+            app.prefs
+                .map_layers
+                .iter()
+                .all(|l| l.lines.0.texts.is_empty())
+        );
     }
 
     fn app() -> EpanetApp {

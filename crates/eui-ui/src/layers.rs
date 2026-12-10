@@ -63,6 +63,8 @@ pub struct MapLayer {
     /// Whether a DXF layer's polygons (closed lines) are filled, in a light
     /// shade of its color.
     pub fill: bool,
+    /// Whether a DXF layer's texts are shown, as labels.
+    pub labels: bool,
     /// A DXF layer's lines (kept in the project file beside project.json).
     #[serde(skip)]
     pub lines: Lines,
@@ -92,6 +94,7 @@ impl Default for MapLayer {
             info_format: String::new(),
             color: [0x40, 0x40, 0x40],
             fill: true,
+            labels: true,
             lines: Lines::default(),
             extent: None,
             min_scale: 0.0,
@@ -1234,6 +1237,12 @@ fn list(app: &mut EpanetApp, ui: &mut Ui, red: Color32) {
                                 crate::widgets::checkbox(ui, &mut l.fill, "Fill").on_hover_text(
                                     crate::i18n::tr("Fill the polygons (closed lines)"),
                                 );
+                            }
+                            if !l.lines.0.texts.is_empty() {
+                                crate::widgets::checkbox(ui, &mut l.labels, "Labels")
+                                    .on_hover_text(crate::i18n::tr(
+                                        "Show the drawing's texts as labels",
+                                    ));
                             }
                         }
                         ui.label(crate::i18n::tr("Opacity"));

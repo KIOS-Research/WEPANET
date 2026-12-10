@@ -960,5 +960,10 @@
   "Download and open an EPANET input file from a URL.": "Λήψη και άνοιγμα αρχείου εισόδου EPANET από URL.",
   "URL of an EPANET input file (.inp):": "URL αρχείου εισόδου EPANET (.inp):",
   "Open a project from a URL": "Άνοιγμα έργου από URL",
-  "Only http:// and https:// addresses can be downloaded.": "Μπορούν να ληφθούν μόνο διευθύνσεις http:// και https://."
+  "Only http:// and https:// addresses can be downloaded.": "Μπορούν να ληφθούν μόνο διευθύνσεις http:// και https://.",
+  "{} texts": "{} κείμενα",
+  "Select one or more layers with lines or texts": "Επιλέξτε ένα ή περισσότερα επίπεδα με γραμμές ή κείμενα",
+  "Include the texts as labels": "Συμπερίληψη των κειμένων ως ετικέτες",
+  "Labels": "Ετικέτες",
+  "Show the drawing's texts as labels": "Εμφάνιση των κειμένων του σχεδίου ως ετικέτες"
 }

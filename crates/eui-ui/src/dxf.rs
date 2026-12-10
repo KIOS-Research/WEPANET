@@ -1,7 +1,8 @@
 //! Reader for the lines of an ASCII DXF drawing (EPANET-UI's `dxfloader`):
 //! its layers and the LINE, LWPOLYLINE, POLYLINE, ARC, CIRCLE and SPLINE
 //! entities on them, also those inside blocks (INSERT), which go on the
-//! layer of the insert.
+//! layer of the insert; and its texts (TEXT, MTEXT and the attributes of
+//! inserts), shown as labels on map layers.
 
 use crate::import::MapUnits;
 
@@ -14,6 +15,8 @@ pub struct Drawing {
     pub lines: Vec<(usize, Vec<[f64; 2]>)>,
     /// What each line's entity says of itself, in the order of `lines`.
     pub entities: Vec<Entity>,
+    /// Texts: the index of their layer and the text.
+    pub texts: Vec<(usize, Text)>,
     /// The drawing units of the header's $INSUNITS, when feet or meters.
     pub units: Option<MapUnits>,
 }
@@ -70,11 +73,36 @@ pub struct Entity {
     pub thickness: Option<f64>,
 }
 
+/// A text of the drawing, placed in its coordinates.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Text {
+    pub text: String,
+    /// Its insertion point.
+    pub at: [f64; 2],
+    /// The height of its letters, in drawing units.
+    pub height: f64,
+    /// Degrees, counter-clockwise.
+    pub rotation: f64,
+    /// Where the insertion point is on the text: 0 left, 1 center, 2 right.
+    pub h_align: u8,
+    /// And 0 bottom, 1 middle, 2 top.
+    pub v_align: u8,
+}
+
 impl Drawing {
     /// Number of lines on each layer.
     pub fn counts(&self) -> Vec<usize> {
         let mut n = vec![0; self.layers.len()];
         for (l, _) in &self.lines {
+            n[*l] += 1;
+        }
+        n
+    }
+
+    /// Number of texts on each layer.
+    pub fn text_counts(&self) -> Vec<usize> {
+        let mut n = vec![0; self.layers.len()];
+        for (l, _) in &self.texts {
             n[*l] += 1;
         }
         n
@@ -144,10 +172,11 @@ fn text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// What an entity is on the map: a line (with its layer and properties), or
-/// a block inserted.
+/// What an entity is on the map: a line (with its layer and properties), a
+/// text, or a block inserted.
 enum Item<'a> {
     Line(&'a str, Vec<[f64; 2]>, Entity),
+    Text(&'a str, Text),
     Insert(Insert<'a>),
 }
 
@@ -191,6 +220,15 @@ impl Affine {
         ])
     }
 
+    /// The angle (degrees) and the scale it turns and sizes things by.
+    fn turn_and_scale(&self) -> (f64, f64) {
+        let m = &self.0;
+        (
+            m[3].atan2(m[0]).to_degrees(),
+            (m[0] * m[4] - m[1] * m[3]).abs().sqrt(),
+        )
+    }
+
     /// Where an insert puts its block's points (base point at `at`).
     fn of_insert(ins: &Insert, base: [f64; 2]) -> Affine {
         let (s, c) = ins.rotation.to_radians().sin_cos();
@@ -219,6 +257,86 @@ fn arc_points(c: [f64; 2], radius: f64, a0: f64, a1: f64) -> Vec<[f64; 2]> {
             [c[0] + radius * a.cos(), c[1] + radius * a.sin()]
         })
         .collect()
+}
+
+/// Decodes the `\U+XXXX` escapes of a DXF string and its `%%` codes.
+fn decode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(c) = rest.chars().next() {
+        if let Some(hex) = rest
+            .strip_prefix("\\U+")
+            .or_else(|| rest.strip_prefix("\\u+"))
+            && let Some(ch) = hex
+                .get(..4)
+                .and_then(|h| u32::from_str_radix(h, 16).ok())
+                .and_then(char::from_u32)
+        {
+            out.push(ch);
+            rest = &hex[4..];
+            continue;
+        }
+        if let Some(code) = rest.strip_prefix("%%")
+            && let Some(k) = code.chars().next()
+        {
+            match k.to_ascii_lowercase() {
+                'd' => out.push('°'),
+                'c' => out.push('Ø'),
+                'p' => out.push('±'),
+                '%' => out.push('%'),
+                // underline and overline toggles
+                'u' | 'o' => {}
+                _ => {
+                    out.push_str("%%");
+                    out.push(k);
+                }
+            }
+            rest = &code[k.len_utf8()..];
+            continue;
+        }
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+/// The plain text of an MTEXT, without its formatting codes (fonts,
+/// heights, colors…): `\P` breaks a line, `\S` stacks a fraction.
+fn mtext_plain(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' | '}' => {}
+            '\\' => match chars.next() {
+                Some('P') => out.push('\n'),
+                Some('~') => out.push(' '),
+                Some(c @ ('\\' | '{' | '}')) => out.push(c),
+                Some('S') => {
+                    for c in chars.by_ref() {
+                        match c {
+                            ';' => break,
+                            '^' | '#' => out.push('/'),
+                            c => out.push(c),
+                        }
+                    }
+                }
+                // on/off switches with no value
+                Some('L' | 'l' | 'O' | 'o' | 'K' | 'k' | 'N') => {}
+                // a code with a value up to ';'
+                Some(_) => {
+                    for c in chars.by_ref() {
+                        if c == ';' {
+                            break;
+                        }
+                    }
+                }
+                None => {}
+            },
+            c => out.push(c),
+        }
+    }
+    out.trim().to_string()
 }
 
 /// Reads one entity of kind `value` from its group codes `body` (a
@@ -254,6 +372,80 @@ fn read_entity<'a>(
     let mirrored = codef(230).is_some_and(|z| z < 0.0);
     let center = || Some([codef(10)?, codef(20)?]);
     let (kind, mut pts) = match value {
+        "TEXT" | "ATTRIB" => {
+            // an attribute may be hidden (flag 1)
+            if value == "ATTRIB" && flags & 1 == 1 {
+                return Ok(None);
+            }
+            let int = |c: i32| code(c).and_then(|v| v.trim().parse::<u8>().ok());
+            let h = int(72).unwrap_or(0);
+            // the vertical alignment: of a TEXT (code 73), of an ATTRIB (74)
+            let v = int(if value == "TEXT" { 73 } else { 74 }).unwrap_or(0);
+            // aligned or fitted text: between its two points
+            let (h, v) = match h {
+                3 | 5 => (1, 0),
+                4 => (1, 1),
+                h => (h.min(2), v.saturating_sub(1).min(2)),
+            };
+            // justified text is placed by its second point
+            let second = (h != 0 || v != 0)
+                .then(|| Some([codef(11)?, codef(21)?]))
+                .flatten();
+            let Some(at) = second.or_else(center) else {
+                return Ok(None);
+            };
+            let text = decode(code(1).unwrap_or(""));
+            if text.trim().is_empty() {
+                return Ok(None);
+            }
+            return Ok(Some(Item::Text(
+                on,
+                Text {
+                    text,
+                    at,
+                    height: codef(40).unwrap_or(1.0),
+                    rotation: codef(50).unwrap_or(0.0),
+                    h_align: h,
+                    v_align: v,
+                },
+            )));
+        }
+        "MTEXT" => {
+            let Some(at) = center() else {
+                return Ok(None);
+            };
+            // the text comes in parts of 250 characters (code 3), then the last (1)
+            let raw: String = body
+                .iter()
+                .filter(|p| p.0 == 3)
+                .map(|p| p.1)
+                .chain(code(1))
+                .collect();
+            let text = mtext_plain(&decode(&raw));
+            if text.is_empty() {
+                return Ok(None);
+            }
+            // attachment point 1..9: top left .. bottom right
+            let attach = code(71)
+                .and_then(|v| v.trim().parse::<u8>().ok())
+                .filter(|a| (1..=9).contains(a))
+                .unwrap_or(1);
+            let rotation = match (codef(11), codef(21)) {
+                (Some(x), Some(y)) if x != 0.0 || y != 0.0 => y.atan2(x).to_degrees(),
+                _ => codef(50).unwrap_or(0.0),
+            };
+            return Ok(Some(Item::Text(
+                on,
+                Text {
+                    text,
+                    at,
+                    height: codef(40).unwrap_or(1.0),
+                    rotation,
+                    h_align: (attach - 1) % 3,
+                    v_align: 2 - (attach - 1) / 3,
+                },
+            )));
+        }
         "INSERT" => {
             return Ok(code(2).map(|block| {
                 Item::Insert(Insert {
@@ -355,14 +547,16 @@ fn read_entity<'a>(
     Ok(Some(Item::Line(on, pts, entity)))
 }
 
-/// Adds the lines of block `name`, mapped by `m`, on layer `on` (the layer
-/// of the outermost insert: a block's drawing belongs to where it is put).
+/// Adds the lines and texts of block `name`, mapped by `m`, to `d` on layer
+/// `on` (the layer of the outermost insert: a block's drawing belongs to
+/// where it is put).
 fn expand(
     blocks: &std::collections::HashMap<&str, Block>,
     name: &str,
     m: &Affine,
     depth: usize,
-    out: &mut dyn FnMut(Vec<[f64; 2]>, Entity),
+    on: usize,
+    d: &mut Drawing,
 ) {
     let Some(b) = blocks.get(name) else {
         return;
@@ -376,15 +570,28 @@ fn expand(
                 let mut p: Vec<[f64; 2]> = pts.iter().map(|&q| m.apply(q)).collect();
                 p.dedup();
                 if p.len() >= 2 {
-                    out(p, e.clone());
+                    d.lines.push((on, p));
+                    d.entities.push(e.clone());
                 }
+            }
+            Item::Text(_, t) => {
+                let (turn, scale) = m.turn_and_scale();
+                d.texts.push((
+                    on,
+                    Text {
+                        at: m.apply(t.at),
+                        height: t.height * scale,
+                        rotation: t.rotation + turn,
+                        ..t.clone()
+                    },
+                ));
             }
             Item::Insert(ins) => {
                 let Some(inner) = blocks.get(ins.block) else {
                     continue;
                 };
                 let mm = m.then_after(&Affine::of_insert(ins, inner.base));
-                expand(blocks, ins.block, &mm, depth + 1, out);
+                expand(blocks, ins.block, &mm, depth + 1, on, d);
             }
         }
     }
@@ -484,17 +691,17 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
                         d.lines.push((l, pts));
                         d.entities.push(e);
                     }
+                    Some(Item::Text(on, t)) => {
+                        let l = layer(&mut d, on);
+                        d.texts.push((l, t));
+                    }
                     Some(Item::Insert(ins)) => {
                         let l = layer(&mut d, ins.layer);
                         let Some(b) = blocks.get(ins.block) else {
                             continue;
                         };
                         let m = Affine::of_insert(&ins, b.base);
-                        let (lines, entities) = (&mut d.lines, &mut d.entities);
-                        expand(&blocks, ins.block, &m, 0, &mut |pts, e| {
-                            lines.push((l, pts));
-                            entities.push(e);
-                        });
+                        expand(&blocks, ins.block, &m, 0, l, &mut d);
                     }
                     None => {}
                 }
@@ -502,7 +709,7 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
             _ => {}
         }
     }
-    if d.lines.is_empty() && !text.contains("ENTITIES") {
+    if d.lines.is_empty() && d.texts.is_empty() && !text.contains("ENTITIES") {
         return Err("The file is not a DXF drawing".into());
     }
     Ok(d)
@@ -562,6 +769,49 @@ pub(crate) mod tests {
         assert_eq!(d.lines[1].1.len(), 3);
         assert_eq!(d.lines[2], (2, vec![[200.0, 80.0], [200.0, 180.0]]));
         assert_eq!(d.counts(), [2, 0, 1]);
+    }
+
+    /// TEXT, MTEXT (with its formatting) and the attributes of an insert,
+    /// also a text inside a block, moved, scaled and turned with it.
+    #[test]
+    fn reads_texts() {
+        let d = read(SAMPLE.as_bytes()).unwrap();
+        assert_eq!(d.text_counts(), [0, 1, 0]);
+        let t = &d.texts[0].1;
+        assert_eq!((t.text.as_str(), t.at), ("Pump station", [5.0, 5.0]));
+        let dxf = "  0\nSECTION\n  2\nBLOCKS
+  0\nBLOCK\n  8\n0\n  2\nTAG\n 10\n0.0\n 20\n0.0
+  0\nTEXT\n  8\n0\n 10\n1.0\n 20\n0.0\n 40\n2.0\n  1\nV%%d1
+  0\nENDBLK\n  0\nENDSEC
+  0\nSECTION\n  2\nENTITIES
+  0\nMTEXT\n  8\nNOTES\n 10\n10.0\n 20\n20.0\n 40\n2.5\n 71\n5\n 50\n30.0
+  3\n{\\fArial|b1;Tank}\\PLevel \\S1^2;
+  1\n\\~m \\U+03A9
+  0\nTEXT\n  8\nNOTES\n 10\n0.0\n 20\n0.0\n 11\n7.0\n 21\n8.0\n 72\n2\n 73\n3\n  1\nP-12
+  0\nINSERT\n  8\nVALVES\n  2\nTAG\n 10\n100.0\n 20\n0.0\n 41\n3.0\n 42\n3.0\n 50\n90.0\n 66\n1
+  0\nATTRIB\n  8\nVALVES\n 10\n100.0\n 20\n5.0\n 40\n1.0\n  1\nV-7\n 70\n0
+  0\nATTRIB\n  8\nVALVES\n 10\n100.0\n 20\n6.0\n  1\nhidden\n 70\n1
+  0\nSEQEND\n  0\nENDSEC\n  0\nEOF\n";
+        let d = read(dxf.as_bytes()).unwrap();
+        assert_eq!(d.layers, ["NOTES", "VALVES"]);
+        let texts: Vec<&Text> = d.texts.iter().map(|(_, t)| t).collect();
+        assert_eq!(texts.len(), 4);
+        // MTEXT: plain text, centered on its point (attachment 5)
+        assert_eq!(texts[0].text, "Tank\nLevel 1/2 m Ω");
+        assert_eq!((texts[0].h_align, texts[0].v_align), (1, 1));
+        assert_eq!((texts[0].rotation, texts[0].height), (30.0, 2.5));
+        // right and top aligned TEXT: placed by its second point
+        assert_eq!(
+            (texts[1].at, texts[1].h_align, texts[1].v_align),
+            ([7.0, 8.0], 2, 2)
+        );
+        // the block's text: on the insert's layer, at 3 times the size, turned 90°
+        assert_eq!(d.texts[2].0, 1);
+        assert_eq!(texts[2].text, "V°1");
+        assert!((texts[2].at[0] - 100.0).abs() < 1e-9 && (texts[2].at[1] - 3.0).abs() < 1e-9);
+        assert!((texts[2].height - 6.0).abs() < 1e-9 && (texts[2].rotation - 90.0).abs() < 1e-9);
+        // the insert's visible attribute, not the hidden one
+        assert_eq!(texts[3].text, "V-7");
     }
 
     #[test]

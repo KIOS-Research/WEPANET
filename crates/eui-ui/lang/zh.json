@@ -960,5 +960,10 @@
   "Download and open an EPANET input file from a URL.": "从 URL 下载并打开 EPANET 输入文件。",
   "URL of an EPANET input file (.inp):": "EPANET 输入文件 (.inp) 的 URL：",
   "Open a project from a URL": "从 URL 打开项目",
-  "Only http:// and https:// addresses can be downloaded.": "只能下载 http:// 和 https:// 地址。"
+  "Only http:// and https:// addresses can be downloaded.": "只能下载 http:// 和 https:// 地址。",
+  "{} texts": "{} 个文本",
+  "Select one or more layers with lines or texts": "请选择一个或多个包含线条或文本的图层",
+  "Include the texts as labels": "将文本作为标注导入",
+  "Labels": "标注",
+  "Show the drawing's texts as labels": "将图纸中的文本显示为标注"
 }
