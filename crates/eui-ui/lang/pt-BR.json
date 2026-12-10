@@ -955,5 +955,9 @@
   "Y-Axis": "Eixo Y",
   "Zoom In steps past the full extent before arrows appear": "Passos de aproximação além da extensão total antes de as setas aparecerem",
   "Zoom In steps past the full extent before labels appear": "Passos de aproximação além da extensão total antes de os rótulos aparecerem",
-  "{} at Node {} (EPANET-MSX)": "{} no Nó {} (EPANET-MSX)"
+  "{} at Node {} (EPANET-MSX)": "{} no Nó {} (EPANET-MSX)",
+  "Open from URL": "Abrir de URL",
+  "Download and open an EPANET input file from a URL.": "Baixar e abrir um arquivo de entrada do EPANET a partir de uma URL.",
+  "URL of an EPANET input file (.inp):": "URL de um arquivo de entrada do EPANET (.inp):",
+  "Open a project from a URL": "Abrir um projeto a partir de uma URL"
 }

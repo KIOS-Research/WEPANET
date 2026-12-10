@@ -164,6 +164,8 @@ pub enum Dialog {
     Elevations,
     FireFlowCurve,
     Benchmarks,
+    /// Download and open an EPANET input file from a URL.
+    OpenUrl,
     PluginManager,
     /// The project's EPANET-MSX file.
     Msx,

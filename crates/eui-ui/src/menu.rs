@@ -996,7 +996,7 @@ pub fn file_menu(app: &mut EpanetApp, ctx: &egui::Context) {
     let pal = app.palette();
     let mut hint = String::new();
     let mut close = false;
-    let size = vec2(500.0, 452.0);
+    let size = vec2(500.0, 501.0);
     let area = egui::Area::new(egui::Id::new("file_menu"))
         .order(egui::Order::Foreground)
         .fixed_pos(pos2(0.0, 34.0))
@@ -1102,6 +1102,18 @@ pub fn file_menu(app: &mut EpanetApp, ctx: &egui::Context) {
             ) {
                 close = true;
                 app.open(ctx);
+            }
+            if item(
+                ui,
+                Icon::Open,
+                "Open from URL",
+                "Download and open an EPANET input file from a URL.",
+                true,
+                49.0,
+            ) {
+                close = true;
+                crate::catalog::reset_url_dialog(app);
+                app.dialog = Dialog::OpenUrl;
             }
             if item(
                 ui,

@@ -955,5 +955,9 @@
   "Y-Axis": "Άξονας Y",
   "Zoom In steps past the full extent before arrows appear": "Βήματα μεγέθυνσης πέρα από την πλήρη έκταση πριν εμφανιστούν τα βέλη",
   "Zoom In steps past the full extent before labels appear": "Βήματα μεγέθυνσης πέρα από την πλήρη έκταση πριν εμφανιστούν οι ετικέτες",
-  "{} at Node {} (EPANET-MSX)": "{} στον Κόμβο {} (EPANET-MSX)"
+  "{} at Node {} (EPANET-MSX)": "{} στον Κόμβο {} (EPANET-MSX)",
+  "Open from URL": "Άνοιγμα από URL",
+  "Download and open an EPANET input file from a URL.": "Λήψη και άνοιγμα αρχείου εισόδου EPANET από URL.",
+  "URL of an EPANET input file (.inp):": "URL αρχείου εισόδου EPANET (.inp):",
+  "Open a project from a URL": "Άνοιγμα έργου από URL"
 }

@@ -98,6 +98,8 @@ pub struct CatalogState {
     busy: Option<String>,
     error: Option<String>,
     inbox: Arc<Mutex<Vec<Reply>>>,
+    /// The address typed in the Open from URL window.
+    url: String,
 }
 
 /// Benchmark name from its folder (e.g. `network-anytown` → `anytown`).
@@ -361,6 +363,82 @@ pub fn poll(app: &mut EpanetApp) -> Option<(String, Vec<u8>)> {
     file
 }
 
+/// The file's own address: a GitHub page of a file (`github.com/…/blob/…`)
+/// becomes its raw download.
+fn download_url(url: &str) -> String {
+    let url = url.trim();
+    if let Some(rest) = url
+        .strip_prefix("https://github.com/")
+        .or_else(|| url.strip_prefix("http://github.com/"))
+        && let Some((repo, path)) = rest.split_once("/blob/")
+    {
+        return format!("https://raw.githubusercontent.com/{repo}/{path}");
+    }
+    url.to_string()
+}
+
+/// Clears what an earlier download left, before the Open from URL window opens.
+pub fn reset_url_dialog(app: &mut EpanetApp) {
+    if app.catalog.busy.is_none() {
+        app.catalog.error = None;
+    }
+}
+
+/// The Open from URL window: downloads an EPANET input file from a web
+/// address and opens it.
+pub fn url_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
+    let ctx = ui.ctx().clone();
+    let cat = &mut app.catalog;
+    ui.label(crate::i18n::tr("URL of an EPANET input file (.inp):"));
+    ui.add_space(4.0);
+    let edit = ui.add(
+        egui::TextEdit::singleline(&mut cat.url)
+            .desired_width(f32::INFINITY)
+            .hint_text("https://…/network.inp"),
+    );
+    if cat.url.is_empty() && cat.busy.is_none() {
+        edit.request_focus();
+    }
+    let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let url = download_url(&cat.url);
+    let valid = url.starts_with("http://") || url.starts_with("https://");
+    ui.add_space(10.0);
+    let mut close = false;
+    ui.horizontal(|ui| {
+        let open = ui
+            .add_enabled(
+                valid && cat.busy.is_none(),
+                egui::Button::new(crate::i18n::tr("Open")),
+            )
+            .clicked();
+        if (open || enter) && valid && cat.busy.is_none() {
+            let name = match file_name(&url) {
+                "" => "network.inp".to_string(),
+                n => n.to_string(),
+            };
+            cat.busy = Some(name.clone());
+            cat.error = None;
+            request(
+                &cat.inbox,
+                &ctx,
+                url.replace(' ', "%20"),
+                Request::File(name),
+            );
+        }
+        close = ui.button(crate::i18n::tr("Cancel")).clicked();
+    });
+    ui.add_space(6.0);
+    if let Some(name) = &cat.busy {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(crate::i18n::trf("Downloading {}…", &[&name]));
+        });
+    } else if let Some(e) = &cat.error {
+        ui.label(RichText::new(e).color(egui::Color32::from_rgb(0xc0, 0x30, 0x30)));
+    }
+    close
+}
+
 fn matches(r: &Row, filter: &str, size: Option<&str>, networks: Option<bool>) -> bool {
     networks.is_none_or(|n| r.network == n)
         && size.is_none_or(|s| r.size == s)
@@ -565,6 +643,19 @@ mod tests {
         assert_eq!(network_name("network- Pescara/PES.inp"), "Pescara");
         assert_eq!(file_name("network-ctown/CTOWN.INP"), "CTOWN.INP");
         assert_eq!(file_name("https://x.org/a/b.inp?download=1"), "b.inp");
+    }
+
+    #[test]
+    fn github_pages_become_raw_downloads() {
+        assert_eq!(
+            download_url(
+                " https://github.com/WaterFutures/KIOS-Virtual-City/blob/main/epanet/a b.inp "
+            ),
+            "https://raw.githubusercontent.com/WaterFutures/KIOS-Virtual-City/main/epanet/a b.inp"
+        );
+        let raw = "https://raw.githubusercontent.com/WaterFutures/KIOS-Virtual-City/refs/heads/main/epanet/basp/Water/Virtual_City_WaterNetwork.inp";
+        assert_eq!(download_url(raw), raw);
+        assert_eq!(file_name(raw), "Virtual_City_WaterNetwork.inp");
     }
 
     #[test]

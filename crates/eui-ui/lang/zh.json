@@ -955,5 +955,9 @@
   "Y-Axis": "Y 轴",
   "Zoom In steps past the full extent before arrows appear": "超出全图范围后放大多少级才显示箭头",
   "Zoom In steps past the full extent before labels appear": "超出全图范围后放大多少级才显示标注",
-  "{} at Node {} (EPANET-MSX)": "{}，位于节点 {} (EPANET-MSX)"
+  "{} at Node {} (EPANET-MSX)": "{}，位于节点 {} (EPANET-MSX)",
+  "Open from URL": "从 URL 打开",
+  "Download and open an EPANET input file from a URL.": "从 URL 下载并打开 EPANET 输入文件。",
+  "URL of an EPANET input file (.inp):": "EPANET 输入文件 (.inp) 的 URL：",
+  "Open a project from a URL": "从 URL 打开项目"
 }

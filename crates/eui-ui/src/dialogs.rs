@@ -117,6 +117,7 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
         Dialog::Elevations => "Elevations",
         Dialog::FireFlowCurve => "Fire Flow Curve",
         Dialog::Benchmarks => "WaterBenchmarkHub Networks",
+        Dialog::OpenUrl => "Open from URL",
         Dialog::PluginManager => "Plugin Manager",
         Dialog::Msx => "Multi-Species Quality Editor",
         Dialog::DemandsEditor => "Demand Categories",
@@ -175,6 +176,7 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
         Dialog::About => 470.0,
         Dialog::Preferences => 330.0,
         Dialog::Benchmarks => 880.0,
+        Dialog::OpenUrl => 560.0,
         Dialog::Styling => 460.0,
         Dialog::PluginManager => 800.0,
         _ => 320.0,
@@ -246,6 +248,7 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
                     Dialog::Elevations => crate::plugins::elevations(app, ui),
                     Dialog::FireFlowCurve => crate::plugins::curve(app, ui),
                     Dialog::Benchmarks => crate::catalog::dialog(app, ui),
+                    Dialog::OpenUrl => crate::catalog::url_dialog(app, ui),
                     Dialog::PluginManager => crate::plugin_manager::dialog(app, ui),
                     Dialog::Msx => crate::msx::dialog(app, ui),
                     Dialog::DemandsEditor => crate::demands::dialog(app, ui),
@@ -476,7 +479,12 @@ fn welcome(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 app.open(&ctx);
                 *close = true;
             }
-            ui.add_space(34.0);
+            ui.add_space(10.0);
+            if welcome_link(ui, "Open a project from a URL", Icon::Junction) {
+                crate::catalog::reset_url_dialog(app);
+                app.dialog = Dialog::OpenUrl;
+            }
+            ui.add_space(24.0);
             heading(ui, "Learn");
             if welcome_link(ui, "Basic Tutorial", Icon::Junction) {
                 crate::help::open_doc(&ctx, crate::help::Doc::Tutorial, None);
