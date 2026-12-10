@@ -377,6 +377,42 @@ fn download_url(url: &str) -> String {
     url.to_string()
 }
 
+fn is_web_url(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://")
+}
+
+/// Starts downloading the file at the typed URL, unless one is on its way.
+fn start_download(cat: &mut CatalogState, ctx: &egui::Context) {
+    let url = download_url(&cat.url);
+    if !is_web_url(&url) || cat.busy.is_some() {
+        return;
+    }
+    let name = match file_name(&url) {
+        "" => "network.inp".to_string(),
+        n => n.to_string(),
+    };
+    cat.busy = Some(name.clone());
+    cat.error = None;
+    request(
+        &cat.inbox,
+        ctx,
+        url.replace(' ', "%20"),
+        Request::File(name),
+    );
+}
+
+/// Downloads and opens the EPANET input file at `url`, showing its progress
+/// (and any error) in the Open from URL window.
+pub fn open_url(app: &mut EpanetApp, url: &str) {
+    app.catalog.url = url.trim().to_string();
+    app.catalog.error = (!is_web_url(&download_url(url))).then(|| {
+        crate::i18n::tr("Only http:// and https:// addresses can be downloaded.").to_string()
+    });
+    app.dialog = crate::app::Dialog::OpenUrl;
+    let ctx = app.ctx.clone();
+    start_download(&mut app.catalog, &ctx);
+}
+
 /// Clears what an earlier download left, before the Open from URL window opens.
 pub fn reset_url_dialog(app: &mut EpanetApp) {
     if app.catalog.busy.is_none() {
@@ -400,8 +436,7 @@ pub fn url_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
         edit.request_focus();
     }
     let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-    let url = download_url(&cat.url);
-    let valid = url.starts_with("http://") || url.starts_with("https://");
+    let valid = is_web_url(&download_url(&cat.url));
     ui.add_space(10.0);
     let mut close = false;
     ui.horizontal(|ui| {
@@ -411,19 +446,8 @@ pub fn url_dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 egui::Button::new(crate::i18n::tr("Open")),
             )
             .clicked();
-        if (open || enter) && valid && cat.busy.is_none() {
-            let name = match file_name(&url) {
-                "" => "network.inp".to_string(),
-                n => n.to_string(),
-            };
-            cat.busy = Some(name.clone());
-            cat.error = None;
-            request(
-                &cat.inbox,
-                &ctx,
-                url.replace(' ', "%20"),
-                Request::File(name),
-            );
+        if open || enter {
+            start_download(cat, &ctx);
         }
         close = ui.button(crate::i18n::tr("Cancel")).clicked();
     });
@@ -656,6 +680,18 @@ mod tests {
         let raw = "https://raw.githubusercontent.com/WaterFutures/KIOS-Virtual-City/refs/heads/main/epanet/basp/Water/Virtual_City_WaterNetwork.inp";
         assert_eq!(download_url(raw), raw);
         assert_eq!(file_name(raw), "Virtual_City_WaterNetwork.inp");
+    }
+
+    #[test]
+    fn a_link_opens_the_url_window() {
+        let (_ctx, mut app) = crate::msx::tests::new_app();
+        app.catalog.error = Some("old".into());
+        // a file on the disk: the window shows it and says why nothing is downloaded
+        app.open_url(" file:///c:/net.inp ");
+        assert_eq!(app.dialog, crate::app::Dialog::OpenUrl);
+        assert_eq!(app.catalog.url, "file:///c:/net.inp");
+        assert!(app.catalog.busy.is_none());
+        assert!(app.catalog.error.as_deref().unwrap().contains("https://"));
     }
 
     #[test]

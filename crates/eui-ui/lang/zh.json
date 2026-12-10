@@ -959,5 +959,6 @@
   "Open from URL": "从 URL 打开",
   "Download and open an EPANET input file from a URL.": "从 URL 下载并打开 EPANET 输入文件。",
   "URL of an EPANET input file (.inp):": "EPANET 输入文件 (.inp) 的 URL：",
-  "Open a project from a URL": "从 URL 打开项目"
+  "Open a project from a URL": "从 URL 打开项目",
+  "Only http:// and https:// addresses can be downloaded.": "只能下载 http:// 和 https:// 地址。"
 }

@@ -735,6 +735,12 @@ impl EpanetApp {
         }
     }
 
+    /// Downloads and opens the EPANET input file at a URL (the web app's
+    /// `?url=` link).
+    pub fn open_url(&mut self, url: &str) {
+        crate::catalog::open_url(self, url);
+    }
+
     /// Opens a file passed on the command line (desktop).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn open_path(&mut self, path: PathBuf) {

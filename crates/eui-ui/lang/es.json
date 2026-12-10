@@ -959,5 +959,6 @@
   "Open from URL": "Abrir desde URL",
   "Download and open an EPANET input file from a URL.": "Descargar y abrir un archivo de entrada de EPANET desde una URL.",
   "URL of an EPANET input file (.inp):": "URL de un archivo de entrada de EPANET (.inp):",
-  "Open a project from a URL": "Abrir un proyecto desde una URL"
+  "Open a project from a URL": "Abrir un proyecto desde una URL",
+  "Only http:// and https:// addresses can be downloaded.": "Solo se pueden descargar direcciones http:// y https://."
 }

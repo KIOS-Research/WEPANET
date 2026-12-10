@@ -1,4 +1,5 @@
 //! WEPANET web app entry point. Build with `trunk build --release` in this folder.
+//! `?url=<address of an .inp file>` opens that network at start.
 
 #[cfg(target_arch = "wasm32")]
 fn main() {
@@ -18,7 +19,15 @@ fn main() {
             .start(
                 canvas,
                 eframe::WebOptions::default(),
-                Box::new(|cc| Ok(Box::new(eui_ui::EpanetApp::new(cc)))),
+                Box::new(|cc| {
+                    let mut app = eui_ui::EpanetApp::new(cc);
+                    // a link such as `…/?url=https://…/network.inp` opens that network
+                    let query = &cc.integration_info.web_info.location.query_map;
+                    if let Some(url) = query.get("url").and_then(|v| v.first()) {
+                        app.open_url(url);
+                    }
+                    Ok(Box::new(app))
+                }),
             )
             .await;
         if let Some(loading) = document.get_element_by_id("loading") {

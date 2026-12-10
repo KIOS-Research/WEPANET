@@ -959,5 +959,6 @@
   "Open from URL": "Άνοιγμα από URL",
   "Download and open an EPANET input file from a URL.": "Λήψη και άνοιγμα αρχείου εισόδου EPANET από URL.",
   "URL of an EPANET input file (.inp):": "URL αρχείου εισόδου EPANET (.inp):",
-  "Open a project from a URL": "Άνοιγμα έργου από URL"
+  "Open a project from a URL": "Άνοιγμα έργου από URL",
+  "Only http:// and https:// addresses can be downloaded.": "Μπορούν να ληφθούν μόνο διευθύνσεις http:// και https://."
 }
