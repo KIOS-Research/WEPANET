@@ -965,5 +965,20 @@
   "Select one or more layers with lines or texts": "Selecione uma ou mais camadas com linhas ou textos",
   "Include the texts as labels": "Incluir os textos como rótulos",
   "Labels": "Rótulos",
-  "Show the drawing's texts as labels": "Mostrar os textos do desenho como rótulos"
+  "Show the drawing's texts as labels": "Mostrar os textos do desenho como rótulos",
+  "Name, file, chemistry or species…": "Nome, arquivo, química ou espécie…",
+  "Model": "Modelo",
+  "Year": "Ano",
+  "Species: {}": "Espécies: {}",
+  "Use this model with the open network, in place of its MSX file. Node and pipe IDs in the model must exist in the network": "Usar este modelo com a rede aberta, no lugar do seu arquivo MSX. Os IDs de nós e tubos do modelo devem existir na rede",
+  "Description, reference and license on WaterMSXHub": "Descrição, referência e licença no WaterMSXHub",
+  "No matching models.": "Nenhum modelo encontrado.",
+  "Download failed: {}": "Falha no download: {}",
+  "{} of {} MSX files": "{} de {} arquivos MSX",
+  "Choose from WaterMSXHub": "Escolher do WaterMSXHub",
+  "EPANET-MSX models of the WaterMSXHub catalog": "Modelos EPANET-MSX do catálogo WaterMSXHub",
+  "Load in the editor": "Carregar no editor",
+  "Open with its network": "Abrir com sua rede",
+  "Open this network and the model as a new project": "Abrir esta rede e o modelo como um novo projeto",
+  "Save or cancel your changes in the editor first": "Primeiro salve ou cancele suas alterações no editor"
 }

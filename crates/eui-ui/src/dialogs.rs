@@ -1933,6 +1933,12 @@ fn about(ui: &mut Ui) -> bool {
                             "https://github.com/WaterFutures/WaterBenchmarkHub",
                             &["Benchmark networks catalog of the WaterFutures project"],
                         );
+                        item(
+                            ui,
+                            "WaterMSXHub",
+                            "https://github.com/KIOS-Research/WaterMSXHub",
+                            &["EPANET-MSX models catalog of KIOS CoE"],
+                        );
                     });
             }
         }

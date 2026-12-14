@@ -36,6 +36,7 @@ mod locater;
 mod map;
 mod menu;
 mod msx;
+mod msx_catalog;
 mod multi;
 mod plugin_manager;
 mod plugin_meta;

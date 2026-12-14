@@ -965,5 +965,20 @@
   "Select one or more layers with lines or texts": "请选择一个或多个包含线条或文本的图层",
   "Include the texts as labels": "将文本作为标注导入",
   "Labels": "标注",
-  "Show the drawing's texts as labels": "将图纸中的文本显示为标注"
+  "Show the drawing's texts as labels": "将图纸中的文本显示为标注",
+  "Name, file, chemistry or species…": "名称、文件或组分…",
+  "Model": "模型",
+  "Year": "年",
+  "Species: {}": "组分：{}",
+  "Use this model with the open network, in place of its MSX file. Node and pipe IDs in the model must exist in the network": "将此模型用于当前管网，替换其 MSX 文件。模型中的节点和管道 ID 必须存在于管网中",
+  "Description, reference and license on WaterMSXHub": "WaterMSXHub 上的说明、参考文献和许可",
+  "No matching models.": "没有匹配的模型。",
+  "Download failed: {}": "下载失败：{}",
+  "{} of {} MSX files": "{} / {} 个 MSX 文件",
+  "Choose from WaterMSXHub": "从 WaterMSXHub 选择",
+  "EPANET-MSX models of the WaterMSXHub catalog": "WaterMSXHub 目录中的 EPANET-MSX 模型",
+  "Load in the editor": "加载到编辑器",
+  "Open with its network": "与其管网一起打开",
+  "Open this network and the model as a new project": "将此管网和模型作为新项目打开",
+  "Save or cancel your changes in the editor first": "请先保存或取消编辑器中的更改"
 }

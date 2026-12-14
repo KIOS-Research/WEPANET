@@ -965,5 +965,20 @@
   "Select one or more layers with lines or texts": "Επιλέξτε ένα ή περισσότερα επίπεδα με γραμμές ή κείμενα",
   "Include the texts as labels": "Συμπερίληψη των κειμένων ως ετικέτες",
   "Labels": "Ετικέτες",
-  "Show the drawing's texts as labels": "Εμφάνιση των κειμένων του σχεδίου ως ετικέτες"
+  "Show the drawing's texts as labels": "Εμφάνιση των κειμένων του σχεδίου ως ετικέτες",
+  "Name, file, chemistry or species…": "Όνομα, αρχείο, χημεία ή ουσία…",
+  "Model": "Μοντέλο",
+  "Year": "Έτος",
+  "Species: {}": "Ουσίες: {}",
+  "Use this model with the open network, in place of its MSX file. Node and pipe IDs in the model must exist in the network": "Χρήση αυτού του μοντέλου με το ανοικτό δίκτυο, στη θέση του αρχείου MSX του. Τα ID κόμβων και αγωγών του μοντέλου πρέπει να υπάρχουν στο δίκτυο",
+  "Description, reference and license on WaterMSXHub": "Περιγραφή, αναφορά και άδεια στο WaterMSXHub",
+  "No matching models.": "Δεν βρέθηκαν μοντέλα.",
+  "Download failed: {}": "Η λήψη απέτυχε: {}",
+  "{} of {} MSX files": "{} από {} αρχεία MSX",
+  "Choose from WaterMSXHub": "Επιλογή από το WaterMSXHub",
+  "EPANET-MSX models of the WaterMSXHub catalog": "Μοντέλα EPANET-MSX του καταλόγου WaterMSXHub",
+  "Load in the editor": "Φόρτωση στον επεξεργαστή",
+  "Open with its network": "Άνοιγμα με το δίκτυό του",
+  "Open this network and the model as a new project": "Άνοιγμα αυτού του δικτύου και του μοντέλου ως νέο έργο",
+  "Save or cancel your changes in the editor first": "Αποθηκεύστε ή ακυρώστε πρώτα τις αλλαγές σας στον επεξεργαστή"
 }

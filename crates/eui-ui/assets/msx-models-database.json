@@ -1,0 +1,779 @@
+{
+  "resources": {
+    "opendbp": {
+      "name": "OpenDBP: Disinfection By-Products",
+      "desc": "Chlorine reacts with fast and slow organic matter and forms trihalomethanes and haloacetic acids.",
+      "year": "2024",
+      "tags": [
+        "Disinfection by-products",
+        "Chlorine",
+        "Organic carbon",
+        "CY-DBP"
+      ],
+      "species": [
+        "C_FRA",
+        "C_SRA",
+        "CL2",
+        "THMs",
+        "HAAs",
+        "WaterAge",
+        "TEMP"
+      ],
+      "doi": [
+        "10.3390/engproc2024069033"
+      ],
+      "license": [
+        "GPL-3.0"
+      ],
+      "external_url": "https://github.com/KIOS-Research/dbpRisk2/blob/87bd5b84eb2d7f41b8fcf0f82424519bf116e8c9/dbpSimulatorUI/data/reaction_models/CY_intoDBP.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/opendbp/OpenDBP.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/opendbp/CY-DBP_v2.inp",
+      "permalink": "models/opendbp.html",
+      "files": [
+        {
+          "name": "OpenDBP.msx",
+          "role": "msx",
+          "sha256": "0ec4b9842705390f8eb136bc5ce1e1872e08236768c67ab7738050a102163658",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/opendbp/OpenDBP.msx"
+        },
+        {
+          "name": "CY-DBP_v2.inp",
+          "role": "inp",
+          "sha256": "1898365e7a99c6ce3126b14891298b3692b4fdea50dde303c3d72599cef4b02a",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/opendbp/CY-DBP_v2.inp"
+        }
+      ]
+    },
+    "arsenic-adsorption": {
+      "name": "Arsenic Oxidation and Adsorption",
+      "desc": "Arsenite is oxidised to arsenate by monochloramine, and arsenate adsorbs to the pipe wall.",
+      "year": "2023",
+      "tags": [
+        "Arsenic",
+        "Chloramines",
+        "Test network",
+        "Wall species",
+        "Equilibrium"
+      ],
+      "species": [
+        "AS3",
+        "AS5",
+        "AStot",
+        "AS5s",
+        "NH2CL"
+      ],
+      "doi": [],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/OpenWaterAnalytics/epanet-msx/blob/HEAD/example-api/legacy-examples/As5Adsorb/example.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example-gc.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example-vc.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example-usepa.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example.inp",
+      "permalink": "models/arsenic-adsorption.html",
+      "files": [
+        {
+          "name": "example.msx",
+          "role": "msx",
+          "sha256": "d3aae880845845b1a2cd62698e24769c6af10f42546ae87d8e17fc218f124adf",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example.msx"
+        },
+        {
+          "name": "example-gc.msx",
+          "role": "msx",
+          "sha256": "e580385fe555fdbadb48b11595da083b3a8ba31126776409fa7207413889349c",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example-gc.msx"
+        },
+        {
+          "name": "example-vc.msx",
+          "role": "msx",
+          "sha256": "a963519270da0bb6ea93d6e5c7e1d1ba0ef8ebd357c9f9d9266b854d2efb75a9",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example-vc.msx"
+        },
+        {
+          "name": "example-usepa.msx",
+          "role": "msx",
+          "sha256": "ec581f2bf0841b4dbffaa38b6d249c790b589a6950b4bdba49df275e6ce86aed",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example-usepa.msx"
+        },
+        {
+          "name": "example.inp",
+          "role": "inp",
+          "sha256": "a9864c9efd22929284eaf5b437c65ce3e5e791abf9194d347a07e821348e7061",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-adsorption/example.inp"
+        }
+      ]
+    },
+    "arsenic-net3": {
+      "name": "Arsenic Oxidation and Adsorption in Net3",
+      "desc": "The arsenic oxidation and adsorption model applied to the Net3 network.",
+      "year": "2023",
+      "tags": [
+        "Arsenic",
+        "Chloramines",
+        "Net3",
+        "Wall species",
+        "Equilibrium"
+      ],
+      "species": [
+        "AS3",
+        "AS5",
+        "AStot",
+        "AS5s",
+        "NH2CL"
+      ],
+      "doi": [],
+      "license": [
+        "BSD-3-Clause"
+      ],
+      "external_url": "https://github.com/USEPA/WNTR/blob/44ee8615989d0acde14351bb7b5a8fe8db548cea/examples/data/Net3_arsenic.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-net3/Net3_arsenic.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-net3/Net3.inp",
+      "permalink": "models/arsenic-net3.html",
+      "files": [
+        {
+          "name": "Net3_arsenic.msx",
+          "role": "msx",
+          "sha256": "ef7520fc06e63074f18bc01c916d2ee66f7a2cad42dad42fd9febc2737b66932",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-net3/Net3_arsenic.msx"
+        },
+        {
+          "name": "Net3.inp",
+          "role": "inp",
+          "sha256": "ea3e825c4fef0b5cba47fb06301bc85253f18b6364dc96c44d9fb492c40faa52",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-net3/Net3.inp"
+        }
+      ]
+    },
+    "biofilm-net1": {
+      "name": "Bacterial Regrowth in Net1",
+      "desc": "Free and attached bacteria grow on organic substrate and are inhibited by chlorine.",
+      "year": "2004 - 2023",
+      "tags": [
+        "Biofilm",
+        "Chlorine",
+        "Net1",
+        "Wall species"
+      ],
+      "species": [
+        "CL2",
+        "S",
+        "Xb",
+        "Xa",
+        "V",
+        "MUa_spe",
+        "Ia_spe",
+        "AGE"
+      ],
+      "doi": [
+        "10.1061/(ASCE)0733-9372(2004)130:9(932)"
+      ],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/mfrankel923/MSXPY/blob/HEAD/INP_and_MSX_Files/bacteria_net1.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net1/bacteria_net1.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net1/Net1.inp",
+      "permalink": "models/biofilm-net1.html",
+      "files": [
+        {
+          "name": "bacteria_net1.msx",
+          "role": "msx",
+          "sha256": "bfb1c0ff5ce1dd4461d58beafb2b412415a39f872b6759d7025272545f25c65c",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net1/bacteria_net1.msx"
+        },
+        {
+          "name": "Net1.inp",
+          "role": "inp",
+          "sha256": "21ad90b165fa4d39043567b86dd786f75bfe8cf25ea002d6852ea67afeb42679",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net1/Net1.inp"
+        }
+      ]
+    },
+    "chloramine-batch": {
+      "name": "Batch Chloramine Decay",
+      "desc": "Chloramine auto-decomposition to ammonia in a batch reactor.",
+      "year": "2001 - 2023",
+      "tags": [
+        "Chloramines",
+        "Batch reactor",
+        "Equilibrium"
+      ],
+      "species": [
+        "HOCL",
+        "NH3",
+        "NH2CL",
+        "NHCL2",
+        "I",
+        "OCL",
+        "NH4",
+        "ALK",
+        "H",
+        "OH",
+        "CO3",
+        "HCO3",
+        "H2CO3",
+        "chloramine"
+      ],
+      "doi": [
+        "10.1016/S0043-1354(00)00406-1"
+      ],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/OpenWaterAnalytics/epanet-msx/blob/HEAD/example-api/legacy-examples/Batch-NH2Cl/batch-nh2cl.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl-gc.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl-vc.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl.inp",
+      "permalink": "models/chloramine-batch.html",
+      "files": [
+        {
+          "name": "batch-nh2cl.msx",
+          "role": "msx",
+          "sha256": "b3d84e07a6e6d0a7c9c0e5bc54f1e528018b05cb04d74a4965785baaaa166e4f",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl.msx"
+        },
+        {
+          "name": "batch-nh2cl-gc.msx",
+          "role": "msx",
+          "sha256": "093f006dee1567a7bdeedf8408bb9e0b12631add679fbd5704d9dc50dbac63ee",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl-gc.msx"
+        },
+        {
+          "name": "batch-nh2cl-vc.msx",
+          "role": "msx",
+          "sha256": "650b26a2d3998436096708a12f192d7bb4d12077d8ed846a2b58dd34f1b5ad0f",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl-vc.msx"
+        },
+        {
+          "name": "batch-nh2cl.inp",
+          "role": "inp",
+          "sha256": "6124460e6efea407296e6a82c021aa68d56c73c7941998b59068d1174b9d14d9",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-batch/batch-nh2cl.inp"
+        }
+      ]
+    },
+    "chloramine-beaker-toc": {
+      "name": "Beaker Chloramine Decay with Organic Carbon",
+      "desc": "Chloramine chemistry with trichloramine and two organic carbon fractions, in a beaker.",
+      "year": "2001 - 2023",
+      "tags": [
+        "Chloramines",
+        "Organic carbon",
+        "Batch reactor",
+        "Equilibrium"
+      ],
+      "species": [
+        "HOCL",
+        "TOTCL",
+        "NH3",
+        "TOTNH",
+        "NH2CL",
+        "NHCL2",
+        "NCL3",
+        "I",
+        "OCL",
+        "NH4",
+        "TOTCO",
+        "H",
+        "OH",
+        "CO3",
+        "HCO3",
+        "H2CO3",
+        "cNH3",
+        "cNH2CL",
+        "AGE",
+        "DOC1",
+        "DOC2"
+      ],
+      "doi": [
+        "10.1016/S0043-1354(00)00406-1",
+        "10.1016/j.watres.2005.06.003"
+      ],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/mfrankel923/MSXPY/blob/HEAD/INP_and_MSX_Files/Beaker-NH2CL_JV_TOC.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-beaker-toc/Beaker-NH2CL_JV_TOC.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-beaker-toc/beaker.inp",
+      "permalink": "models/chloramine-beaker-toc.html",
+      "files": [
+        {
+          "name": "Beaker-NH2CL_JV_TOC.msx",
+          "role": "msx",
+          "sha256": "3247923b892f46753a6e91946bd3195931ac391279b43303b5b8cff6229fd139",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-beaker-toc/Beaker-NH2CL_JV_TOC.msx"
+        },
+        {
+          "name": "beaker.inp",
+          "role": "inp",
+          "sha256": "916aa994d26e9eaf47896040006c8a1b20ba40c9d855b45f5e7435f2fdbe1059",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-beaker-toc/beaker.inp"
+        }
+      ]
+    },
+    "chloramine-net3": {
+      "name": "Chloramine Decay in Net3",
+      "desc": "Monochloramine decomposition in Net3, including reactions with organic carbon.",
+      "year": "2001 - 2023",
+      "tags": [
+        "Chloramines",
+        "Organic carbon",
+        "Net3",
+        "Equilibrium"
+      ],
+      "species": [
+        "HOCL",
+        "NH3",
+        "NH2CL",
+        "NHCL2",
+        "I",
+        "OCL",
+        "NH4",
+        "ALK",
+        "H",
+        "OH",
+        "CO3",
+        "HCO3",
+        "H2CO3",
+        "TOC",
+        "cNH3",
+        "cNH2CL"
+      ],
+      "doi": [
+        "10.1016/S0043-1354(00)00406-1",
+        "10.1016/j.watres.2005.06.003"
+      ],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/OpenWaterAnalytics/epanet-msx/blob/HEAD/example-api/legacy-examples/Net3-NH2Cl/Net3-NH2CL.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL-gc.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL-vc.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL.inp",
+      "permalink": "models/chloramine-net3.html",
+      "files": [
+        {
+          "name": "Net3-NH2CL.msx",
+          "role": "msx",
+          "sha256": "3e43bd2aa2087f366bd53bdd9975eeba1fbf65a0293c994059647f427cc73635",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL.msx"
+        },
+        {
+          "name": "Net3-NH2CL-gc.msx",
+          "role": "msx",
+          "sha256": "3156401aca423ad5f36fc6c77e411a031930c7cf7f5eec825450ebcd1b5f7041",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL-gc.msx"
+        },
+        {
+          "name": "Net3-NH2CL-vc.msx",
+          "role": "msx",
+          "sha256": "742f61b635a983f97583b858674e05d326ed5316b02d16b1ea80bd5d63e9eb4b",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL-vc.msx"
+        },
+        {
+          "name": "Net3-NH2CL.inp",
+          "role": "inp",
+          "sha256": "e59b2195138a4c6f8d6b62cfc58b054d2883b3b7c1dbfb8560c92bb14949a2b0",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net3/Net3-NH2CL.inp"
+        }
+      ]
+    },
+    "chloramine-net1-toc": {
+      "name": "Chloramine Decay with Organic Carbon in Net1",
+      "desc": "The chloramine and organic carbon model applied to Net1, with a tracer of tank water.",
+      "year": "2001 - 2023",
+      "tags": [
+        "Chloramines",
+        "Organic carbon",
+        "Net1",
+        "Equilibrium",
+        "Sources"
+      ],
+      "species": [
+        "HOCL",
+        "TOTCL",
+        "NH3",
+        "TOTNH",
+        "NH2CL",
+        "NHCL2",
+        "NCL3",
+        "I",
+        "OCL",
+        "NH4",
+        "TOTCO",
+        "H",
+        "OH",
+        "CO3",
+        "HCO3",
+        "H2CO3",
+        "cNH3",
+        "cNH2CL",
+        "AGE",
+        "DOC1",
+        "DOC2",
+        "T"
+      ],
+      "doi": [
+        "10.1016/S0043-1354(00)00406-1",
+        "10.1016/j.watres.2005.06.003"
+      ],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/mfrankel923/MSXPY/blob/HEAD/INP_and_MSX_Files/Net1-NH2CL_JV_TOC.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net1-toc/Net1-NH2CL_JV_TOC.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net1-toc/Net1.inp",
+      "permalink": "models/chloramine-net1-toc.html",
+      "files": [
+        {
+          "name": "Net1-NH2CL_JV_TOC.msx",
+          "role": "msx",
+          "sha256": "e243552ca61434a5766956eb9513dc9a6ecc949fa705c422c559aaea9abc6021",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net1-toc/Net1-NH2CL_JV_TOC.msx"
+        },
+        {
+          "name": "Net1.inp",
+          "role": "inp",
+          "sha256": "21ad90b165fa4d39043567b86dd786f75bfe8cf25ea002d6852ea67afeb42679",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chloramine-net1-toc/Net1.inp"
+        }
+      ]
+    },
+    "chlorine-net2": {
+      "name": "Chlorine Decay in Net2",
+      "desc": "First-order chlorine decay in the bulk water and at the pipe wall.",
+      "year": "2023",
+      "tags": [
+        "Chlorine",
+        "Net2",
+        "Sources"
+      ],
+      "species": [
+        "CL2"
+      ],
+      "doi": [],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/OpenWaterAnalytics/epanet-msx/blob/HEAD/example-api/legacy-examples/Net2-CL2/net2-cl2.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2-gc.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2-vc.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2.inp",
+      "permalink": "models/chlorine-net2.html",
+      "files": [
+        {
+          "name": "net2-cl2.msx",
+          "role": "msx",
+          "sha256": "25d99be0dd70907dbcb497636f05a98936e086c1a742ec6dd8e269545ebe7e3c",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2.msx"
+        },
+        {
+          "name": "net2-cl2-gc.msx",
+          "role": "msx",
+          "sha256": "1d125e097c91fa757dc0357830822118310da1163275c36c12b6e451ef007ead",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2-gc.msx"
+        },
+        {
+          "name": "net2-cl2-vc.msx",
+          "role": "msx",
+          "sha256": "f21e2a3280c5692e4472a469dbfdfb62bc803502ec17b441f8ff696131d0193d",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2-vc.msx"
+        },
+        {
+          "name": "net2-cl2.inp",
+          "role": "inp",
+          "sha256": "219ee99f4becf60f8c45ba61abe979476556a65efd9885826af84a96418a597d",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-net2/net2-cl2.inp"
+        }
+      ]
+    },
+    "nicotine-chlorine": {
+      "name": "Nicotine and Chlorine Reaction",
+      "desc": "Nicotine injected into chlorinated water consumes free chlorine.",
+      "year": "2023",
+      "tags": [
+        "Nicotine",
+        "Chlorine",
+        "Pipe loop",
+        "Sources",
+        "Dispersion (MSX 2.0)"
+      ],
+      "species": [
+        "Nx",
+        "HOCL"
+      ],
+      "doi": [
+        "10.1061/JOEEDU.EEENG-7433"
+      ],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/USEPA/msx_tools/blob/HEAD/temp.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/nicotine-chlorine/temp.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/nicotine-chlorine/new.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/nicotine-chlorine/updated.inp",
+      "permalink": "models/nicotine-chlorine.html",
+      "files": [
+        {
+          "name": "temp.msx",
+          "role": "msx",
+          "sha256": "9a4068c9fb53cdf4bb0f4cf93319870e3a1b1b51fed2986ed1b9167f7f0e7a0e",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/nicotine-chlorine/temp.msx"
+        },
+        {
+          "name": "new.msx",
+          "role": "msx",
+          "sha256": "08e33abe6bb15999f9484e8776fb4bb2370f5f44af7290aceb31c0f7daa1ee04",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/nicotine-chlorine/new.msx"
+        },
+        {
+          "name": "updated.inp",
+          "role": "inp",
+          "sha256": "aa466156defac95990bae2ad850e8b4148db3efced59d786c634bd66de844311",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/nicotine-chlorine/updated.inp"
+        }
+      ]
+    },
+    "biofilm-net3": {
+      "name": "Two-Source Biofilm Model in Net3",
+      "desc": "Bacterial regrowth in Net3, with chlorine decay that depends on the mix of two sources.",
+      "year": "2004 - 2023",
+      "tags": [
+        "Biofilm",
+        "Chlorine",
+        "Net3",
+        "Wall species"
+      ],
+      "species": [
+        "TL",
+        "CL2",
+        "S",
+        "Xb",
+        "Xa",
+        "Nb",
+        "Na"
+      ],
+      "doi": [
+        "10.1061/(ASCE)0733-9372(2004)130:9(932)"
+      ],
+      "license": [
+        "EUPL-1.2"
+      ],
+      "external_url": "https://github.com/OpenWaterAnalytics/EPANET-Matlab-Toolkit/blob/d807195772188f1faf6400ad8837df77f4bb5101/networks/epanet-example-networks/msx-examples/Net3-Bio/net3-bio.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio-gc.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio-vc.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio.inp",
+      "permalink": "models/biofilm-net3.html",
+      "files": [
+        {
+          "name": "net3-bio.msx",
+          "role": "msx",
+          "sha256": "0fc7eafe3f1a59b11172e9fcdb397315ed050825b363de4f25cbe5db1d09afd6",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio.msx"
+        },
+        {
+          "name": "net3-bio-gc.msx",
+          "role": "msx",
+          "sha256": "0a0631c62ec004a9553da04674cca27e61a52fade7b5dcc6950d4268b923813b",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio-gc.msx"
+        },
+        {
+          "name": "net3-bio-vc.msx",
+          "role": "msx",
+          "sha256": "a11dc0daf7641baf8411c69816566fd4c74b29c790b61185ccfdf04d7696945f",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio-vc.msx"
+        },
+        {
+          "name": "net3-bio.inp",
+          "role": "inp",
+          "sha256": "e59b2195138a4c6f8d6b62cfc58b054d2883b3b7c1dbfb8560c92bb14949a2b0",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/biofilm-net3/net3-bio.inp"
+        }
+      ]
+    },
+    "chlorine-two-source-net3": {
+      "name": "Two-Source Chlorine Decay in Net3",
+      "desc": "Chlorine decay with a rate that depends on the mix of two water sources.",
+      "year": "2023",
+      "tags": [
+        "Chlorine",
+        "Net3"
+      ],
+      "species": [
+        "T1",
+        "CL2"
+      ],
+      "doi": [],
+      "license": [
+        "EUPL-1.2"
+      ],
+      "external_url": "https://github.com/OpenWaterAnalytics/EPANET-Matlab-Toolkit/blob/d807195772188f1faf6400ad8837df77f4bb5101/networks/epanet-desktop/Net3/Net3_trace.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-two-source-net3/Net3_trace.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-two-source-net3/Net3_trace.inp",
+      "permalink": "models/chlorine-two-source-net3.html",
+      "files": [
+        {
+          "name": "Net3_trace.msx",
+          "role": "msx",
+          "sha256": "0280b645c7ac82970b286afdecd3136a5d2df2d5310997cf21ed46cb2ee4660d",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-two-source-net3/Net3_trace.msx"
+        },
+        {
+          "name": "Net3_trace.inp",
+          "role": "inp",
+          "sha256": "894345331285ca4ce5b7770ccda21324d21a6a8616db3b8d5b1070db88a1f0e4",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/chlorine-two-source-net3/Net3_trace.inp"
+        }
+      ]
+    },
+    "lead-dissolution": {
+      "name": "Lead Dissolution in Premise Plumbing",
+      "desc": "Lead dissolves from a lead pipe towards a saturation concentration.",
+      "year": "2020",
+      "tags": [
+        "Lead",
+        "No network",
+        "Dispersion (MSX 2.0)"
+      ],
+      "species": [
+        "PB2"
+      ],
+      "doi": [
+        "10.1061/(ASCE)WR.1943-5452.0001304"
+      ],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/USEPA/msx_tools/blob/HEAD/lead_test.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/lead-dissolution/lead_test.msx"
+      ],
+      "inp_url": null,
+      "permalink": "models/lead-dissolution.html",
+      "files": [
+        {
+          "name": "lead_test.msx",
+          "role": "msx",
+          "sha256": "0ad223236021c0b468dba5af07f16c3ca32a4ba8f42aa46bc50b3d004d5418cf",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/lead-dissolution/lead_test.msx"
+        }
+      ]
+    },
+    "arsenic-injection": {
+      "name": "Arsenic Injection with Wall Adsorption",
+      "desc": "A short arsenic injection with first-order adsorption to, and desorption from, the pipe wall.",
+      "year": "",
+      "tags": [
+        "Arsenic",
+        "Net3",
+        "Sources"
+      ],
+      "species": [
+        "ASb",
+        "ASw"
+      ],
+      "doi": [],
+      "license": [
+        "MIT"
+      ],
+      "external_url": "https://github.com/USEPA/msx_tools/blob/HEAD/input_files/Arsenic_Reaction.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-injection/Arsenic_Reaction.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-injection/Net3_mod.inp",
+      "permalink": "models/arsenic-injection.html",
+      "files": [
+        {
+          "name": "Arsenic_Reaction.msx",
+          "role": "msx",
+          "sha256": "0d8c2997c7734c2097299e920664b2ef5d8cd3d289337c1d2b62e950869beb39",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-injection/Arsenic_Reaction.msx"
+        },
+        {
+          "name": "Net3_mod.inp",
+          "role": "inp",
+          "sha256": "31ca4881df31675dabac2ae1d6e35c9287603a83f2c2dc0f94b7df325ce53e98",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenic-injection/Net3_mod.inp"
+        }
+      ]
+    },
+    "arsenite-chlorine": {
+      "name": "Arsenite Oxidation by Chlorine",
+      "desc": "Arsenite is oxidised to arsenate by free chlorine, which also decays in the bulk water.",
+      "year": "",
+      "tags": [
+        "Arsenic",
+        "Chlorine",
+        "BWSN-1",
+        "Sources"
+      ],
+      "species": [
+        "Chlorine",
+        "AsIII",
+        "AsV"
+      ],
+      "doi": [],
+      "license": [
+        "EUPL-1.2"
+      ],
+      "external_url": "https://github.com/OpenWaterAnalytics/EPANET-Matlab-Toolkit/blob/d807195772188f1faf6400ad8837df77f4bb5101/examples/Arsenite.msx",
+      "msx_url": [
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenite-chlorine/Arsenite.msx",
+        "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenite-chlorine/Arsenite_temp.msx"
+      ],
+      "inp_url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenite-chlorine/BWSN_Network_1.inp",
+      "permalink": "models/arsenite-chlorine.html",
+      "files": [
+        {
+          "name": "Arsenite.msx",
+          "role": "msx",
+          "sha256": "ac3812579a3733d8fa97e63330312388df2ac69e1b770eedda3633355d04354f",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenite-chlorine/Arsenite.msx"
+        },
+        {
+          "name": "Arsenite_temp.msx",
+          "role": "msx",
+          "sha256": "5f9e4eaa79252c7fd284a3acfbedecb0cc9a4d68b8064ed6cb2b938dbfeb941a",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenite-chlorine/Arsenite_temp.msx"
+        },
+        {
+          "name": "BWSN_Network_1.inp",
+          "role": "inp",
+          "sha256": "510af942ec643eb87adcf26e5a7df1cc4c23eb0c1e470a8a1257ed055f1956f1",
+          "url": "https://raw.githubusercontent.com/KIOS-Research/WaterMSXHub/main/docs/static/models/arsenite-chlorine/BWSN_Network_1.inp"
+        }
+      ]
+    }
+  }
+}

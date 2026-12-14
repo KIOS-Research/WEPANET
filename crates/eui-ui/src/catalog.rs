@@ -141,7 +141,7 @@ fn parse_db(json: &str) -> Option<Database> {
 }
 
 /// Compares names with their numbers in numeric order (KY2 before KY10).
-fn natural_cmp(a: &str, b: &str) -> Ordering {
+pub(crate) fn natural_cmp(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
     loop {
         match (a.first(), b.first()) {
@@ -172,7 +172,7 @@ fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
-fn value_text(v: &serde_json::Value) -> Option<String> {
+pub(crate) fn value_text(v: &serde_json::Value) -> Option<String> {
     match v {
         serde_json::Value::String(s) => Some(s.clone()),
         serde_json::Value::Number(n) => Some(n.to_string()),

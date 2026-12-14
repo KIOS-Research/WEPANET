@@ -27,6 +27,8 @@ pub enum Page {
     /// The file, its title and whether it runs.
     #[default]
     General,
+    /// The models of the WaterMSXHub catalog, to load one.
+    Hub,
     /// A section of the file as a table (index into [`SECTIONS`]).
     Section(usize),
 }
@@ -44,6 +46,8 @@ pub struct MsxState {
     /// The editor's working copy of the MSX file (Save and Close makes it
     /// the project's, Cancel drops it).
     work: Option<MsxFile>,
+    /// The text of the working copy as a WaterMSXHub model filled it in.
+    hub_text: Option<String>,
     /// The table being edited: section, rows (the comment last).
     draft: Option<(usize, Vec<Vec<String>>)>,
     /// The row selected in the table, and a copied row.
@@ -370,16 +374,52 @@ pub fn open_editor(app: &mut EpanetApp) {
             .clone()
             .unwrap_or_else(|| MsxFile::new(&format!("{}.msx", app.file_name), "[TITLE]\n\n")),
     );
+    app.msx.hub_text = None;
     app.msx.draft = None;
     app.msx.row = None;
     app.msx.edit = None;
     app.dialog = crate::app::Dialog::Msx;
 }
 
+/// Puts a WaterMSXHub model in the editor's working copy and shows it there;
+/// nothing if the editor was closed while it was downloaded.
+pub fn load_in_editor(app: &mut EpanetApp, name: &str, bytes: &[u8]) {
+    if app.dialog != crate::app::Dialog::Msx || app.msx.work.is_none() {
+        return;
+    }
+    let file = MsxFile::new(name, &crate::io::decode_text(bytes));
+    app.msx.hub_text = Some(file.text.clone());
+    app.msx.work = Some(file);
+    app.msx.draft = None;
+    app.msx.row = None;
+    app.msx.edit = None;
+    app.msx.page = Page::General;
+}
+
+/// Whether the editor holds changes of the user that are not saved (a model
+/// just loaded from WaterMSXHub is not one).
+pub fn editor_changed(app: &EpanetApp) -> bool {
+    let m = &app.msx;
+    let Some(w) = &m.work else { return false };
+    let saved = match &app.net.msx {
+        Some(f) => w.text == f.text,
+        None => w.text.trim() == "[TITLE]",
+    };
+    m.edit.is_some() || !(saved || m.hub_text.as_ref() == Some(&w.text))
+}
+
+/// Closes the editor without saving.
+pub fn drop_editor(app: &mut EpanetApp) {
+    app.msx.work = None;
+    app.msx.draft = None;
+    app.msx.edit = None;
+}
+
 /// The page names of the editor's Data Category list.
 fn page_title(page: Page) -> &'static str {
     match page {
         Page::General => "Introduction",
+        Page::Hub => "WaterMSXHub",
         Page::Section(k) => match SECTIONS[k].name {
             "TERMS" => "Reaction Terms",
             _ => SECTIONS[k].title,
@@ -390,7 +430,7 @@ fn page_title(page: Page) -> &'static str {
 /// The Data Category list, in EPANET-UI's order.
 fn pages() -> Vec<Page> {
     let at = |name: &str| Page::Section(SECTIONS.iter().position(|s| s.name == name).unwrap_or(0));
-    let mut v = vec![Page::General];
+    let mut v = vec![Page::General, Page::Hub];
     for name in [
         "OPTIONS",
         "SPECIES",
@@ -431,12 +471,14 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
             // the Data Category list
             ui.vertical(|ui| {
                 ui.set_width(150.0);
+                // all pages fit in the height of the editor
+                ui.spacing_mut().item_spacing.y -= 1.0;
                 ui.label(RichText::new(crate::i18n::tr("Data Category")).strong());
                 ui.add_space(4.0);
                 for page in pages() {
                     if ui
                         .add_sized(
-                            [150.0, 24.0],
+                            [150.0, 22.0],
                             egui::Button::selectable(app.msx.page == page, page_title(page)),
                         )
                         .clicked()
@@ -452,6 +494,7 @@ pub fn dialog(app: &mut EpanetApp, ui: &mut Ui) -> bool {
                 ui.set_height(370.0);
                 match app.msx.page {
                     Page::General => general_page(app, ui),
+                    Page::Hub => crate::msx_catalog::editor_page(app, ui),
                     Page::Section(k) => section_page(app, ui, k),
                 }
             });
@@ -617,6 +660,15 @@ fn general_page(app: &mut EpanetApp, ui: &mut Ui) {
         {
             w.text = TEMPLATE.to_string();
             app.msx.draft = None;
+        }
+        if ui
+            .button(crate::i18n::tr("Choose from WaterMSXHub"))
+            .on_hover_text(crate::i18n::tr(
+                "EPANET-MSX models of the WaterMSXHub catalog",
+            ))
+            .clicked()
+        {
+            app.msx.page = Page::Hub;
         }
         if ui.button(crate::i18n::tr("Edit as Text…")).clicked() {
             app.msx.edit = Some(w.text.clone());

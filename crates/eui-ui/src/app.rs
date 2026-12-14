@@ -472,7 +472,7 @@ pub struct QueryState {
 pub struct EpanetApp {
     pub(crate) ctx: egui::Context,
     pub(crate) document_id: u64,
-    pending_document: Option<(Network, String, Option<PathBuf>)>,
+    pub(crate) pending_document: Option<(Network, String, Option<PathBuf>)>,
     /// The pending document is an import into a new project: its message.
     pending_import: Option<String>,
     saving: Option<(u64, u64)>,
@@ -504,6 +504,7 @@ pub struct EpanetApp {
     pub(crate) run_message: String,
     pub(crate) rpt: crate::reports::ReportState,
     pub(crate) catalog: crate::catalog::CatalogState,
+    pub(crate) msx_catalog: crate::msx_catalog::MsxCatalogState,
     pub(crate) plugin_manager: crate::plugin_manager::ManagerState,
     pub(crate) data_view: crate::data_view::DataViewState,
     /// Preferences as they were when the Preferences dialog opened (for Cancel).
@@ -652,6 +653,7 @@ impl EpanetApp {
             run_message: String::new(),
             rpt: Default::default(),
             catalog: Default::default(),
+            msx_catalog: Default::default(),
             plugin_manager: Default::default(),
             data_view: Default::default(),
             prefs_backup: None,
@@ -2164,6 +2166,7 @@ impl eframe::App for EpanetApp {
         if let Some((name, bytes)) = crate::catalog::poll(self) {
             self.load_document(&name, &io::decode_text(&bytes), None);
         }
+        crate::msx_catalog::poll(self);
         self.poll_simulation();
         crate::fireflow::poll(self, ctx);
         crate::plugins::poll(self, ctx);
