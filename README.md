@@ -7,7 +7,10 @@
 
 
 [![Launch Web App](https://img.shields.io/badge/Launch-Web%20App-bb4a2c?style=for-the-badge&logo=googlechrome&logoColor=white)](https://kios-research.github.io/WEPANET/)
+[![Launch Dev Version](https://img.shields.io/badge/Launch-Dev%20Version-6b7280?style=for-the-badge&logo=googlechrome&logoColor=white)](https://kios-research.github.io/WEPANET/dev/)
 [![Download Desktop App](https://img.shields.io/badge/Download-Desktop%20App-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/KIOS-Research/WEPANET/releases/latest)
+
+The [dev version](https://kios-research.github.io/WEPANET/dev/) has the newest features of the [`dev` branch](https://github.com/KIOS-Research/WEPANET/tree/dev) before they are released. It may be less stable.
 
 
 <img width="3198" height="1898" alt="wepanet" src="https://github.com/user-attachments/assets/29025f35-665d-4c6e-ad70-7ce8695bc0df" />
