@@ -6,6 +6,7 @@
 //! * [`network`] – the editable network model and its INP reader/writer.
 //! * [`results`] – reader for EPANET's binary output (`.out`) file.
 //! * [`msx`]     – EPANET-MSX species and its binary output file.
+//! * [`msx_check`] – checks an EPANET-MSX input file before it runs.
 //! * [`analysis`] – quantities derived from results, for the reports.
 //! * [`demands`] – the demand categories of junctions.
 //! * [`units`]   – unit labels.
@@ -15,6 +16,7 @@ pub mod analysis;
 pub mod data;
 pub mod demands;
 pub mod msx;
+pub mod msx_check;
 pub mod network;
 pub mod num;
 pub mod props;

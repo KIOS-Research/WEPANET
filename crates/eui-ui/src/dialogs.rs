@@ -119,7 +119,7 @@ pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
         Dialog::Benchmarks => "WaterBenchmarkHub Networks",
         Dialog::OpenUrl => "Open from URL",
         Dialog::PluginManager => "Plugin Manager",
-        Dialog::Msx => "Multi-Species Quality Editor",
+        Dialog::Msx => "Multi-Species Quality Editor (EPANET-MSX 2.0)",
         Dialog::DemandsEditor => "Demand Categories",
         Dialog::SourceEditor => "Source Quality Editor",
         Dialog::PatternSelector => "Time Pattern Selector",

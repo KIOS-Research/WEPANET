@@ -79,6 +79,8 @@ type Inbox = Arc<Mutex<Vec<Reply>>>;
 pub struct MsxCatalogState {
     rows: Vec<Row>,
     filter: String,
+    /// Shows the list from its start, not where it was last scrolled to.
+    pub from_start: bool,
     refreshed: bool,
     busy: Option<String>,
     error: Option<String>,
@@ -247,11 +249,12 @@ fn prepare(cat: &mut MsxCatalogState, ctx: &egui::Context) {
 
 fn search(cat: &mut MsxCatalogState, ui: &mut Ui) {
     ui.label(tr("Search:"));
-    ui.add(
+    let edit = ui.add(
         egui::TextEdit::singleline(&mut cat.filter)
             .desired_width(260.0)
             .hint_text(tr("Name, file, chemistry or species…")),
     );
+    cat.from_start |= edit.changed();
 }
 
 /// The line under the table: the download, its error, or the count.
@@ -272,14 +275,24 @@ fn footer(cat: &MsxCatalogState, ui: &mut Ui, shown: usize) {
     }
 }
 
-/// The editor's WaterMSXHub page: a click on an MSX file loads it in the
-/// editor, one on a network opens the two as a new project.
-pub fn editor_page(app: &mut EpanetApp, ui: &mut Ui) {
+/// The models of WaterMSXHub, on the editor's first page or, for another
+/// model, on their own: a click on an MSX file loads it in the editor, one on
+/// a network opens the two as a new project.
+pub fn models(app: &mut EpanetApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let changed = crate::msx::editor_changed(app);
     let cat = &mut app.msx_catalog;
     prepare(cat, &ctx);
+    // the list takes what the search and the footer leave of the page
+    let height = (ui.available_height() - 70.0).max(220.0);
+    let name_width = 212.0 + (ui.available_width() - 640.0).max(0.0);
     ui.horizontal(|ui| {
+        if app.msx.page == crate::msx::Page::Hub {
+            if ui.button(tr("Back")).clicked() {
+                app.msx.page = crate::msx::Page::General;
+            }
+            ui.add_space(8.0);
+        }
         search(cat, ui);
         ui.add_space(8.0);
         ui.hyperlink_to("WaterMSXHub ↗", SITE);
@@ -292,15 +305,18 @@ pub fn editor_page(app: &mut EpanetApp, ui: &mut Ui) {
     ui.scope(|ui| {
         ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
         ui.spacing_mut().scroll.bar_width = 8.0;
-        egui::ScrollArea::vertical()
-            .max_height(300.0)
-            .min_scrolled_height(300.0)
+        let mut area = egui::ScrollArea::vertical();
+        if std::mem::take(&mut cat.from_start) {
+            area = area.vertical_scroll_offset(0.0);
+        }
+        area.max_height(height)
+            .min_scrolled_height(height)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 egui::Grid::new("msx_editor_models")
                     .num_columns(4)
                     .striped(true)
-                    .spacing([14.0, 8.0])
+                    .spacing([8.0, 8.0])
                     .show(ui, |ui| {
                         for h in ["Model", "Load in the editor", "Open with its network", ""] {
                             ui.label(RichText::new(tr(h)).font(crate::fonts::bold(13.0)));
@@ -308,7 +324,7 @@ pub fn editor_page(app: &mut EpanetApp, ui: &mut Ui) {
                         ui.end_row();
                         for r in cat.rows.iter().filter(|r| matches(r, &filter)) {
                             ui.scope(|ui| {
-                                ui.set_max_width(225.0);
+                                ui.set_max_width(name_width);
                                 ui.add(egui::Label::new(&r.name).truncate())
                                     .on_hover_text(format!(
                                         "{}\n{}",
@@ -444,5 +460,51 @@ mod tests {
         assert!(app.net.msx.is_none());
         app.resolve_document_change(1);
         assert_eq!(app.net.msx.as_ref().unwrap().name, "example.msx");
+    }
+
+    /// The list opens at its start, wherever it was scrolled to before.
+    #[test]
+    fn the_list_opens_at_its_start() {
+        let (ctx, mut app) = new_app();
+        app.load_example("Net1", eui_core::examples::NET1);
+        let mut time = 0.0;
+        let mut top = |app: &mut crate::app::EpanetApp, wheel: f32| {
+            let mut top = f32::NAN;
+            for k in 0..30 {
+                let mut events = vec![egui::Event::PointerMoved(egui::pos2(700.0, 500.0))];
+                if k == 2 && wheel != 0.0 {
+                    events.push(egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, wheel),
+                        phase: egui::TouchPhase::Move,
+                        modifiers: Default::default(),
+                    });
+                }
+                let screen = egui::vec2(1400.0, 900.0);
+                time += 1.0 / 60.0;
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, screen)),
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| crate::dialogs::show(app, ui.ctx()));
+                out.textures_delta.clear();
+                for c in &out.shapes {
+                    if let egui::Shape::Text(t) = &c.shape
+                        && t.galley.text() == "Load in the editor"
+                    {
+                        top = t.pos.y;
+                    }
+                }
+            }
+            top
+        };
+        crate::msx::open_editor(&mut app);
+        let start = top(&mut app, 0.0);
+        assert!(top(&mut app, -12.0) < start - 5.0);
+        crate::msx::drop_editor(&mut app);
+        crate::msx::open_editor(&mut app);
+        assert_eq!(top(&mut app, 0.0), start);
     }
 }

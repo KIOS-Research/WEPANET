@@ -85,6 +85,11 @@ pub enum Icon {
     Pointer,
     /// A dashed rectangle with the pointer: selecting a region.
     Region,
+    // the rows of a table
+    Cut,
+    Trash,
+    MoveUp,
+    MoveDown,
 }
 
 /// An image list taken from EPANET-UI: square BGRA images stored one after another.
@@ -213,7 +218,11 @@ fn image_of(icon: Icon) -> Option<(&'static Sheet, usize)> {
         | Icon::Identify
         | Icon::Filter
         | Icon::Pointer
-        | Icon::Region => None,
+        | Icon::Region
+        | Icon::Cut
+        | Icon::Trash
+        | Icon::MoveUp
+        | Icon::MoveDown => None,
     }
 }
 
@@ -394,6 +403,32 @@ pub fn paint(p: &Painter, icon: Icon, c: Pos2, size: f32, fg: Color32) {
                 pts.iter().map(|&(x, y)| at(x, y)).collect(),
                 s,
             ));
+        }
+        Icon::Cut => {
+            // scissors: two crossed blades over their rings
+            for x in [-1.0, 1.0] {
+                p.line_segment([at(0.5 * x, -0.85), at(-0.32 * x, 0.36)], s);
+                p.circle_stroke(at(0.48 * x, 0.58), 0.27 * r, s);
+            }
+        }
+        Icon::Trash => {
+            // a bin with its lid and handle
+            p.line_segment([at(-0.8, -0.55), at(0.8, -0.55)], s);
+            for pts in [
+                [(-0.28, -0.55), (-0.28, -0.85), (0.28, -0.85), (0.28, -0.55)],
+                [(-0.6, -0.55), (-0.5, 0.85), (0.5, 0.85), (0.6, -0.55)],
+            ] {
+                p.add(Shape::line(pts.map(|(x, y)| at(x, y)).to_vec(), s));
+            }
+            for x in [-0.18, 0.18] {
+                p.line_segment([at(x, -0.2), at(x, 0.5)], s);
+            }
+        }
+        Icon::MoveUp | Icon::MoveDown => {
+            let up = if icon == Icon::MoveUp { 1.0 } else { -1.0 };
+            p.line_segment([at(0.0, 0.75 * up), at(0.0, -0.75 * up)], s);
+            let head = [(-0.55, -0.2), (0.0, -0.75), (0.55, -0.2)];
+            p.add(Shape::line(head.map(|(x, y)| at(x, y * up)).to_vec(), s));
         }
         _ => {
             // Pencil.

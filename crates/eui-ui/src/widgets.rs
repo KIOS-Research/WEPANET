@@ -166,6 +166,38 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
     ui.add(Checkbox::new(checked, text))
 }
 
+/// A switch as Windows 11 draws it, after its text.
+pub fn switch(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let color = text_color(ui, ui.is_enabled());
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, color);
+    let size = vec2(galley.size().x + GAP + 40.0, 22.0);
+    let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, *on, text));
+    let at = pos2(rect.left(), rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, color);
+    let track =
+        egui::Rect::from_center_size(pos2(rect.right() - 20.0, rect.center().y), vec2(40.0, 20.0));
+    let side = if *on { 10.0 } else { -10.0 };
+    let knob = track.center() + vec2(side, 0.0);
+    if *on {
+        let fill = if resp.hovered() { ACCENT_HOVER } else { ACCENT };
+        ui.painter().rect_filled(track, 10.0, fill);
+        ui.painter().circle_filled(knob, 6.0, Color32::WHITE);
+    } else {
+        let stroke = Stroke::new(1.0, color);
+        ui.painter()
+            .rect_stroke(track, 10.0, stroke, egui::StrokeKind::Inside);
+        ui.painter().circle_filled(knob, 6.0, color);
+    }
+    resp
+}
+
 pub fn radio(ui: &mut Ui, selected: bool, text: impl Into<WidgetText>) -> Response {
     ui.add(RadioButton::new(selected, text))
 }

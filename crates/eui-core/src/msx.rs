@@ -155,8 +155,6 @@ impl MsxModel {
 pub struct MsxSection {
     /// As written in the file, e.g. `PIPES`.
     pub name: &'static str,
-    /// As shown, e.g. "Pipe Reactions".
-    pub title: &'static str,
     pub columns: &'static [&'static str],
     pub rest: bool,
     pub keywords: &'static [&'static str],
@@ -167,7 +165,6 @@ pub struct MsxSection {
 pub const SECTIONS: [MsxSection; 12] = [
     MsxSection {
         name: "OPTIONS",
-        title: "Options",
         columns: &["Option", "Value"],
         rest: true,
         keywords: &[
@@ -184,77 +181,66 @@ pub const SECTIONS: [MsxSection; 12] = [
     },
     MsxSection {
         name: "SPECIES",
-        title: "Species",
         columns: &["Type", "Name", "Units", "Abs. Tolerance", "Rel. Tolerance"],
         rest: false,
         keywords: &["BULK", "WALL"],
     },
     MsxSection {
         name: "COEFFICIENTS",
-        title: "Coefficients",
         columns: &["Type", "Name", "Value"],
         rest: false,
         keywords: &["CONSTANT", "PARAMETER"],
     },
     MsxSection {
         name: "TERMS",
-        title: "Terms",
         columns: &["Name", "Expression"],
         rest: true,
         keywords: &[],
     },
     MsxSection {
         name: "PIPES",
-        title: "Pipe Reactions",
         columns: &["Type", "Species", "Expression"],
         rest: true,
         keywords: &["RATE", "EQUIL", "FORMULA"],
     },
     MsxSection {
         name: "TANKS",
-        title: "Tank Reactions",
         columns: &["Type", "Species", "Expression"],
         rest: true,
         keywords: &["RATE", "EQUIL", "FORMULA"],
     },
     MsxSection {
         name: "DIFFUSIVITY",
-        title: "Diffusivity",
         columns: &["Species", "Diffusivity"],
         rest: false,
         keywords: &[],
     },
     MsxSection {
         name: "QUALITY",
-        title: "Initial Quality",
         columns: &["Type", "Node or Link", "Species", "Value"],
         rest: false,
         keywords: &["GLOBAL", "NODE", "LINK"],
     },
     MsxSection {
         name: "SOURCES",
-        title: "Sources",
         columns: &["Type", "Node", "Species", "Strength", "Pattern"],
         rest: false,
         keywords: &SOURCE_TYPES,
     },
     MsxSection {
         name: "PARAMETERS",
-        title: "Parameters",
         columns: &["Type", "Pipe or Tank", "Parameter", "Value"],
         rest: false,
         keywords: &["PIPE", "TANK"],
     },
     MsxSection {
         name: "PATTERNS",
-        title: "Patterns",
         columns: &["Name", "Multipliers"],
         rest: true,
         keywords: &[],
     },
     MsxSection {
         name: "REPORT",
-        title: "Report",
         columns: &["Keyword", "Values"],
         rest: true,
         keywords: &["NODES", "LINKS", "SPECIES", "FILE", "PAGESIZE"],
@@ -414,7 +400,11 @@ impl MsxFile {
                                 || (s.name == "QUALITY" && k == 1)
                                 || data[k + 1..].iter().all(|x| x.trim().is_empty())))
                     })
-                    .map(|(_, c)| c)
+                    .map(|(k, c)| match c {
+                        // a relative tolerance alone: 0 is the default absolute one
+                        "" if s.name == "SPECIES" && k == 3 => "0",
+                        c => c,
+                    })
                     .collect();
                 let comment = r.get(n).map(|c| c.trim()).unwrap_or("");
                 if comment.is_empty() {
@@ -456,35 +446,36 @@ impl MsxFile {
         self.text = out.join("\n") + "\n";
     }
 
-    /// The model's title (the first line of `[TITLE]`).
-    pub fn title(&self) -> String {
-        self.model().title
-    }
-
+    /// Sets the model's title (the first line of `[TITLE]`); the section's
+    /// other lines and comments stay.
     pub fn set_title(&mut self, title: &str) {
-        let title = title.trim();
-        let mut out: Vec<String> = Vec::new();
-        let mut current = String::new();
-        let mut done = false;
-        for raw in self.text.lines() {
-            let t = raw.trim();
-            if t.starts_with('[') {
-                current = section_key(t);
-                out.push(raw.to_string());
-                if current == "TITL" && !done {
-                    out.push(title.to_string());
-                    done = true;
-                }
-            } else if current != "TITL" || t.is_empty() {
-                out.push(raw.to_string());
+        // neither a section nor a comment
+        let title = title.replace(';', ",");
+        let title = title.trim().trim_start_matches('[');
+        let mut lines: Vec<String> = self.text.lines().map(str::to_string).collect();
+        let header = lines
+            .iter()
+            .position(|l| l.trim().starts_with('[') && section_key(l) == "TITL");
+        let Some(header) = header else {
+            lines.splice(0..0, ["[TITLE]".into(), title.to_string(), String::new()]);
+            self.text = lines.join("\n") + "\n";
+            return;
+        };
+        let old = lines[header + 1..]
+            .iter()
+            .take_while(|l| !l.trim().starts_with('['))
+            .position(|l| !l.split(';').next().unwrap_or("").trim().is_empty());
+        match old {
+            Some(k) => {
+                let line = &mut lines[header + 1 + k];
+                *line = match line.split_once(';') {
+                    Some((_, comment)) => format!("{title}  ;{comment}"),
+                    None => title.to_string(),
+                };
             }
+            None => lines.insert(header + 1, title.to_string()),
         }
-        if !done {
-            out.insert(0, String::new());
-            out.insert(0, title.to_string());
-            out.insert(0, "[TITLE]".to_string());
-        }
-        self.text = out.join("\n") + "\n";
+        self.text = lines.join("\n") + "\n";
     }
 
     /// The entries of a section, as tokens (e.g. `"SOURCES"`).
@@ -970,6 +961,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sets_the_title() {
+        let set = |text: &str, title: &str| {
+            let mut f = MsxFile::new("a.msx", text);
+            f.set_title(title);
+            f.text
+        };
+        assert_eq!(
+            set("[TITLE]\n;note\nOld\nmore\n\n[OPTIONS]\n", " New one "),
+            "[TITLE]\n;note\nNew one\nmore\n\n[OPTIONS]\n"
+        );
+        assert_eq!(
+            set("[TITLE]\n\n[OPTIONS]\n", "New"),
+            "[TITLE]\nNew\n\n[OPTIONS]\n"
+        );
+        assert_eq!(set("[OPTIONS]\n", "[a; b"), "[TITLE]\na, b\n\n[OPTIONS]\n");
+    }
+
+    #[test]
     fn edits_initial_quality_sources_and_parameters() {
         let mut f = MsxFile::new("a.msx", examples::MSX);
         assert_eq!(f.node_initial("Source", "AS3").as_deref(), Some("10.0"));
@@ -1070,14 +1079,14 @@ mod tests {
         ]);
         f.set_rows(species, &sp);
         assert!(f.text.contains("  BULK  CL2  MG\n"), "{}", f.text);
+        sp.last_mut().unwrap()[4] = "0.01".into();
+        f.set_rows(species, &sp);
+        assert!(f.text.contains("  BULK  CL2  MG  0  0.01\n"), "{}", f.text);
         assert_eq!(f.model().species.len(), 6);
         // a section the file lacks is added
         let diff = SECTIONS.iter().find(|s| s.name == "DIFFUSIVITY").unwrap();
         f.set_rows(diff, &[vec!["CL2".into(), "1.2e-9".into(), String::new()]]);
         assert!(f.text.contains("[DIFFUSIVITY]\n  CL2  1.2e-9"));
-        f.set_title("New title");
-        assert_eq!(f.title(), "New title");
-        assert_eq!(f.model().species.len(), 6);
     }
 
     #[test]
