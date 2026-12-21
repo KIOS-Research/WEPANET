@@ -1,5 +1,6 @@
 //! WEPANET web app entry point. Build with `trunk build --release` in this folder.
-//! `?url=<address of an .inp file>` opens that network at start.
+//! `?url=<address of an .inp file>` opens that network at start, and
+//! `&msx=<address of an .msx file>` adds that EPANET-MSX model to it.
 
 #[cfg(target_arch = "wasm32")]
 fn main() {
@@ -21,10 +22,12 @@ fn main() {
                 eframe::WebOptions::default(),
                 Box::new(|cc| {
                     let mut app = eui_ui::EpanetApp::new(cc);
-                    // a link such as `…/?url=https://…/network.inp` opens that network
+                    // a link such as `…/?url=https://…/network.inp` opens that
+                    // network, `&msx=https://…/model.msx` with that MSX model
                     let query = &cc.integration_info.web_info.location.query_map;
-                    if let Some(url) = query.get("url").and_then(|v| v.first()) {
-                        app.open_url(url);
+                    let first = |key: &str| query.get(key).and_then(|v| v.first());
+                    if let Some(url) = first("url") {
+                        app.open_url(url, first("msx").map(String::as_str));
                     }
                     Ok(Box::new(app))
                 }),

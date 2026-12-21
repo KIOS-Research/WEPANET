@@ -57,6 +57,8 @@ enum Reply {
     Tree(Vec<String>),
     Database(Database),
     File(String, Vec<u8>),
+    /// An EPANET-MSX file to open with the network downloaded after it.
+    Msx(String, Vec<u8>),
     Error(String),
 }
 
@@ -64,6 +66,7 @@ enum Request {
     Tree,
     Database,
     File(String),
+    Msx(String),
 }
 
 /// One row of the table: a network and one of its INP files.
@@ -100,6 +103,8 @@ pub struct CatalogState {
     inbox: Arc<Mutex<Vec<Reply>>>,
     /// The address typed in the Open from URL window.
     url: String,
+    /// A downloaded EPANET-MSX file, waiting for its network.
+    msx: Option<(String, Vec<u8>)>,
 }
 
 /// Benchmark name from its folder (e.g. `network-anytown` → `anytown`).
@@ -301,6 +306,7 @@ fn request(inbox: &Arc<Mutex<Vec<Reply>>>, ctx: &egui::Context, url: String, wha
         let reply = match res {
             Ok(r) if r.ok => match &what {
                 Request::File(name) => Reply::File(name.clone(), r.bytes),
+                Request::Msx(name) => Reply::Msx(name.clone(), r.bytes),
                 Request::Tree => {
                     let list = parse_tree(&String::from_utf8_lossy(&r.bytes));
                     if list.is_empty() {
@@ -318,7 +324,7 @@ fn request(inbox: &Arc<Mutex<Vec<Reply>>>, ctx: &egui::Context, url: String, wha
             Err(e) => Reply::Error(e),
         };
         // A failed list refresh is silent: the embedded catalog stays.
-        let is_file = matches!(what, Request::File(_));
+        let is_file = matches!(what, Request::File(_) | Request::Msx(_));
         if (is_file || !matches!(&reply, Reply::Error(_)))
             && let Ok(mut q) = inbox.lock()
         {
@@ -328,14 +334,16 @@ fn request(inbox: &Arc<Mutex<Vec<Reply>>>, ctx: &egui::Context, url: String, wha
     });
 }
 
-/// Handles finished downloads; returns a downloaded INP file to open.
-pub fn poll(app: &mut EpanetApp) -> Option<(String, Vec<u8>)> {
+/// Handles finished downloads and opens a downloaded network (with the
+/// EPANET-MSX file downloaded for it, if any).
+pub fn poll(app: &mut EpanetApp) {
     let replies: Vec<Reply> = app
         .catalog
         .inbox
         .lock()
         .map(|mut q| std::mem::take(&mut *q))
         .unwrap_or_default();
+    let ctx = app.ctx.clone();
     let cat = &mut app.catalog;
     let mut file = None;
     for r in replies {
@@ -354,13 +362,23 @@ pub fn poll(app: &mut EpanetApp) -> Option<(String, Vec<u8>)> {
                 cat.busy = None;
                 file = Some((name, bytes));
             }
+            Reply::Msx(name, bytes) => {
+                cat.busy = None;
+                cat.msx = Some((name, bytes));
+                start_download(cat, &ctx);
+            }
             Reply::Error(e) => {
                 cat.busy = None;
+                cat.msx = None;
                 cat.error = Some(format!("Download failed: {e}"));
             }
         }
     }
-    file
+    let Some((name, bytes)) = file else { return };
+    match app.catalog.msx.take() {
+        Some(msx) => crate::msx_catalog::open_with_network(app, msx, (name, bytes)),
+        None => app.load_document(&name, &crate::io::decode_text(&bytes), None),
+    }
 }
 
 /// The file's own address: a GitHub page of a file (`github.com/…/blob/…`)
@@ -401,16 +419,37 @@ fn start_download(cat: &mut CatalogState, ctx: &egui::Context) {
     );
 }
 
-/// Downloads and opens the EPANET input file at `url`, showing its progress
-/// (and any error) in the Open from URL window.
-pub fn open_url(app: &mut EpanetApp, url: &str) {
-    app.catalog.url = url.trim().to_string();
-    app.catalog.error = (!is_web_url(&download_url(url))).then(|| {
+/// Downloads and opens the EPANET input file at `url`, with the EPANET-MSX
+/// file at `msx` if one is given, showing the progress (and any error) in the
+/// Open from URL window.
+pub fn open_url(app: &mut EpanetApp, url: &str, msx: Option<&str>) {
+    let cat = &mut app.catalog;
+    cat.url = url.trim().to_string();
+    cat.msx = None;
+    let msx = msx.map(download_url);
+    let valid = is_web_url(&download_url(url)) && msx.as_deref().is_none_or(is_web_url);
+    cat.error = (!valid).then(|| {
         crate::i18n::tr("Only http:// and https:// addresses can be downloaded.").to_string()
     });
     app.dialog = crate::app::Dialog::OpenUrl;
     let ctx = app.ctx.clone();
-    start_download(&mut app.catalog, &ctx);
+    match msx {
+        _ if !valid || cat.busy.is_some() => {}
+        Some(msx) => {
+            let name = match file_name(&msx) {
+                "" => "model.msx".to_string(),
+                n => n.to_string(),
+            };
+            cat.busy = Some(name.clone());
+            request(
+                &cat.inbox,
+                &ctx,
+                msx.replace(' ', "%20"),
+                Request::Msx(name),
+            );
+        }
+        None => start_download(cat, &ctx),
+    }
 }
 
 /// Clears what an earlier download left, before the Open from URL window opens.
@@ -687,11 +726,37 @@ mod tests {
         let (_ctx, mut app) = crate::msx::tests::new_app();
         app.catalog.error = Some("old".into());
         // a file on the disk: the window shows it and says why nothing is downloaded
-        app.open_url(" file:///c:/net.inp ");
+        app.open_url(" file:///c:/net.inp ", None);
         assert_eq!(app.dialog, crate::app::Dialog::OpenUrl);
         assert_eq!(app.catalog.url, "file:///c:/net.inp");
         assert!(app.catalog.busy.is_none());
         assert!(app.catalog.error.as_deref().unwrap().contains("https://"));
+    }
+
+    #[test]
+    fn a_link_with_an_msx_file_opens_both() {
+        use eui_core::msx::examples;
+        let (_ctx, mut app) = crate::msx::tests::new_app();
+        // nothing is downloaded when either address is not a web address
+        app.open_url("https://x.org/net.inp", Some("c:/model.msx"));
+        assert!(app.catalog.busy.is_none() && app.catalog.error.is_some());
+        // the MSX file came first; the network opens with it
+        app.catalog.msx = Some(("model.msx".into(), examples::MSX.into()));
+        let reply = Reply::File("net.inp".into(), examples::INP.into());
+        app.catalog.inbox.lock().unwrap().push(reply);
+        poll(&mut app);
+        assert_eq!(app.net.nodes.len(), 5);
+        assert_eq!(app.net.msx.as_ref().unwrap().name, "model.msx");
+        assert!(app.catalog.msx.is_none());
+        // a network that fails to download leaves no MSX file for the next one
+        app.catalog.msx = Some(("model.msx".into(), examples::MSX.into()));
+        app.catalog
+            .inbox
+            .lock()
+            .unwrap()
+            .push(Reply::Error("404".into()));
+        poll(&mut app);
+        assert!(app.catalog.msx.is_none() && app.catalog.error.is_some());
     }
 
     #[test]

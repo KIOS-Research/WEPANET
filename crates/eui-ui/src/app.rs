@@ -737,10 +737,10 @@ impl EpanetApp {
         }
     }
 
-    /// Downloads and opens the EPANET input file at a URL (the web app's
-    /// `?url=` link).
-    pub fn open_url(&mut self, url: &str) {
-        crate::catalog::open_url(self, url);
+    /// Downloads and opens the EPANET input file at a URL, with the
+    /// EPANET-MSX file at `msx` if given (the web app's `?url=…&msx=…` link).
+    pub fn open_url(&mut self, url: &str, msx: Option<&str>) {
+        crate::catalog::open_url(self, url, msx);
     }
 
     /// Opens a file passed on the command line (desktop).
@@ -2163,9 +2163,7 @@ impl eframe::App for EpanetApp {
         for event in io::take_save_events() {
             self.finish_save(event);
         }
-        if let Some((name, bytes)) = crate::catalog::poll(self) {
-            self.load_document(&name, &io::decode_text(&bytes), None);
-        }
+        crate::catalog::poll(self);
         crate::msx_catalog::poll(self);
         self.poll_simulation();
         crate::fireflow::poll(self, ctx);

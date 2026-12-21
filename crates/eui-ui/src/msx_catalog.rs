@@ -191,6 +191,21 @@ pub fn poll(app: &mut EpanetApp) {
     }
 }
 
+/// Opens a network with an EPANET-MSX file for it, both downloaded.
+pub(crate) fn open_with_network(
+    app: &mut EpanetApp,
+    msx: (String, Vec<u8>),
+    inp: (String, Vec<u8>),
+) {
+    open(
+        app,
+        Model {
+            msx,
+            inp: Some(inp),
+        },
+    );
+}
+
 /// Opens a model with its network, or loads it in the editor.
 fn open(app: &mut EpanetApp, model: Model) {
     let (name, bytes) = model.msx;
