@@ -1046,5 +1046,8 @@
   "Move the row down": "Μετακίνηση της γραμμής κάτω",
   "Report All Nodes and Links": "Αναφορά για Όλα",
   "Reports all, in place of the IDs that this network does not have": "Αναφορά για όλους τους κόμβους ή συνδέσμους, αντί για τα ID που δεν έχει αυτό το δίκτυο",
-  "The model may be written for another network.": "Το μοντέλο ίσως είναι για άλλο δίκτυο."
+  "The model may be written for another network.": "Το μοντέλο ίσως είναι για άλλο δίκτυο.",
+  "Analyzing… hour {}": "Ανάλυση… ώρα {}",
+  "Click to show the Run Status": "Κάντε κλικ για να δείτε την Κατάσταση Εκτέλεσης",
+  "Stop the analysis": "Διακοπή της ανάλυσης"
 }

@@ -1046,5 +1046,8 @@
   "Move the row down": "Bajar la fila",
   "Report All Nodes and Links": "Informar de todos",
   "Reports all, in place of the IDs that this network does not have": "Informa de todos los nodos o líneas, en lugar de los ID que esta red no tiene",
-  "The model may be written for another network.": "El modelo puede ser de otra red."
+  "The model may be written for another network.": "El modelo puede ser de otra red.",
+  "Analyzing… hour {}": "Analizando… hora {}",
+  "Click to show the Run Status": "Haga clic para ver el Estado de la Ejecución",
+  "Stop the analysis": "Detener el análisis"
 }

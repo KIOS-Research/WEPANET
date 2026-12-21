@@ -1046,5 +1046,8 @@
   "Move the row down": "下移该行",
   "Report All Nodes and Links": "报告全部节点和管段",
   "Reports all, in place of the IDs that this network does not have": "报告全部，代替此管网中不存在的 ID",
-  "The model may be written for another network.": "该模型可能是为其他管网编写的。"
+  "The model may be written for another network.": "该模型可能是为其他管网编写的。",
+  "Analyzing… hour {}": "正在计算… 第 {} 小时",
+  "Click to show the Run Status": "单击以显示运行状态",
+  "Stop the analysis": "停止计算"
 }

@@ -33,6 +33,55 @@ fn cell(ui: &mut Ui, width: f32, text: &str, fill: Option<Color32>) -> egui::Res
     resp
 }
 
+/// The results cell: whether there are results and whether they are current.
+fn results_cell(app: &EpanetApp, ui: &mut Ui) {
+    let (text, fill) = if app.run_error.is_some() {
+        ("Analysis Failed", Some(Color32::from_rgb(0xff, 0x8a, 0x80)))
+    } else if app.results_stale() {
+        ("Results Need Updating", Some(style::RESULTS_STALE))
+    } else if app.results.is_some() {
+        ("Results are Current", Some(style::RESULTS_CURRENT))
+    } else {
+        ("No Results", None)
+    };
+    cell(ui, RESULTS_W, text, fill);
+}
+
+const RESULTS_W: f32 = 210.0;
+
+/// The results cell while an analysis runs: the hour it has reached and a
+/// button that stops it; a click elsewhere in the cell shows Run Status.
+fn running(app: &mut EpanetApp, ui: &mut Ui) {
+    let Some(run) = &app.run else { return };
+    let text = match run.progress() {
+        Some(p) => crate::i18n::trf("Analyzing… hour {}", &[&p.hour]),
+        None => tr("Analyzing…").to_string(),
+    };
+    let resp = cell(ui, RESULTS_W, &text, Some(Color32::from_gray(205)))
+        .interact(Sense::click())
+        .on_hover_text(tr("Click to show the Run Status"));
+    let stop = egui::Rect::from_center_size(
+        egui::pos2(resp.rect.right() - 14.0, resp.rect.center().y),
+        vec2(18.0, 18.0),
+    );
+    let stop_resp = ui
+        .interact(stop, ui.id().with("stop_run"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tr("Stop the analysis"));
+    let fill = if stop_resp.hovered() {
+        Color32::from_rgb(0xb0, 0x20, 0x20)
+    } else {
+        Color32::from_rgb(0x60, 0x60, 0x60)
+    };
+    ui.painter()
+        .rect_filled(stop.shrink(4.0), egui::CornerRadius::same(1), fill);
+    if stop_resp.clicked() {
+        run.cancel();
+    } else if resp.clicked() {
+        app.dialog = crate::app::Dialog::RunStatus;
+    }
+}
+
 pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
     egui::Panel::bottom("status")
         .exact_size(28.0)
@@ -112,18 +161,11 @@ pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
                 if msx.is_some() && resp.interact(Sense::click()).clicked() {
                     crate::msx::open_editor(app);
                 }
-                let (text, fill) = if app.is_running() {
-                    ("Analyzing…", Some(Color32::from_gray(205)))
-                } else if app.run_error.is_some() {
-                    ("Analysis Failed", Some(Color32::from_rgb(0xff, 0x8a, 0x80)))
-                } else if app.results_stale() {
-                    ("Results Need Updating", Some(style::RESULTS_STALE))
-                } else if app.results.is_some() {
-                    ("Results are Current", Some(style::RESULTS_CURRENT))
+                if app.is_running() {
+                    running(app, ui);
                 } else {
-                    ("No Results", None)
-                };
-                cell(ui, 210.0, text, fill);
+                    results_cell(app, ui);
+                }
                 let crs = match crate::basemap::crs_def(app) {
                     Some(c) if c.starts_with("EPSG:") => c,
                     Some(_) => tr("Custom").to_string(),
@@ -150,4 +192,65 @@ pub fn show(app: &mut EpanetApp, ui: &mut Ui) {
                 });
             });
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The status bar stops a running analysis, and shows Run Status again.
+    #[test]
+    fn the_status_bar_stops_the_analysis() {
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        app.load_example("Net1", eui_core::examples::NET1);
+        // long enough to be stopped on the way
+        app.net.set_option("TIMES", "DURATION", "20000:00");
+        app.net.set_option("TIMES", "HYDRAULIC TIMESTEP", "0:01");
+        app.run_simulation(&ctx);
+        app.dialog = crate::app::Dialog::None;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1600.0, 200.0));
+        let frame = |app: &mut EpanetApp, events: Vec<egui::Event>, t: f64| {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                time: Some(t),
+                ..Default::default()
+            };
+            let mut stop = None;
+            let mut out = ctx.run_ui(input, |ui| show(app, ui));
+            out.textures_delta.clear();
+            // the stop button: the dark square at the right of the results cell
+            for c in &out.shapes {
+                if let egui::Shape::Rect(r) = &c.shape
+                    && r.rect.width() == 10.0
+                    && r.rect.height() == 10.0
+                {
+                    stop = Some(r.rect.center());
+                }
+            }
+            stop
+        };
+        let click = |at: egui::Pos2| {
+            let mut ev = vec![egui::Event::PointerMoved(at)];
+            for pressed in [true, false] {
+                ev.push(egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                });
+            }
+            ev
+        };
+        let stop = frame(&mut app, vec![], 0.0).expect("a stop button while running");
+        // a click beside it shows Run Status again
+        frame(&mut app, click(stop - vec2(80.0, 0.0)), 0.1);
+        assert_eq!(app.dialog, crate::app::Dialog::RunStatus);
+        assert!(app.is_running());
+        frame(&mut app, click(stop), 0.2);
+        crate::msx::tests::finish_run(&mut app);
+        assert_eq!(app.status, "Analysis cancelled");
+        assert!(app.results.is_none());
+        assert!(frame(&mut app, vec![], 0.3).is_none());
+    }
 }
