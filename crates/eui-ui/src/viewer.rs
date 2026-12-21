@@ -55,10 +55,10 @@ pub(crate) fn pane(app: &mut EpanetApp, ui: &mut Ui) {
         });
 }
 
-/// A theme drop-down. The list is tall enough to show every theme without a
-/// scroll bar and all its rows are the same widget, so it keeps a steady size
-/// (a scroll bar coming and going made it jitter). Result themes are
-/// disabled until there are results.
+/// A theme drop-down. The list opens below the button and takes the height
+/// left there, scrolling when the themes need more, so it never has to be
+/// moved to fit the window; all its rows are the same widget, so it keeps a
+/// steady size. Result themes are disabled until there are results.
 fn theme_combo<T: Copy + PartialEq>(
     ui: &mut Ui,
     id: &str,
@@ -67,10 +67,13 @@ fn theme_combo<T: Copy + PartialEq>(
     items: &[(T, String, bool)],
     split: usize,
 ) -> f32 {
+    // the window's bottom less the button and the list's frame
+    let below =
+        ui.ctx().content_rect().bottom() - ui.cursor().top() - ui.spacing().interact_size.y - 24.0;
     egui::ComboBox::from_id_salt(id)
         .selected_text(crate::i18n::tr(&current))
         .width(130.0)
-        .height(f32::INFINITY)
+        .height(below.max(80.0))
         .show_ui(ui, |ui| {
             ui.set_min_width(150.0);
             for (k, (t, label, enabled)) in items.iter().enumerate() {
@@ -650,5 +653,73 @@ fn overview(app: &mut EpanetApp, ui: &mut Ui) {
     {
         app.view.center_on(to_world(q));
         app.view_mode = ViewMode::Map;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The open theme list, frame after frame, in a window `h` high.
+    fn list_rects(msx: &str, h: f32) -> Vec<egui::Rect> {
+        let (ctx, mut app) = crate::msx::tests::new_app();
+        app.load_example("Net1", eui_core::examples::NET1);
+        app.net.msx = Some(eui_core::msx::MsxFile::new("m.msx", msx));
+        let combo = std::cell::RefCell::new(None);
+        let mut frame = |events: Vec<egui::Event>, t: f64| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, h))),
+                events,
+                time: Some(t),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| contents(&mut app, ui));
+            });
+            out.textures_delta.clear();
+            let name = crate::i18n::tr(&app.node_theme_name(app.prefs.node_theme)).to_string();
+            for c in &out.shapes {
+                if let egui::Shape::Text(t) = &c.shape
+                    && t.galley.text() == name
+                {
+                    *combo.borrow_mut() = Some(t.visual_bounding_rect().center());
+                }
+            }
+            ctx.memory(|m| {
+                m.areas()
+                    .top_layer_id(egui::Order::Foreground)
+                    .and_then(|l| m.area_rect(l.id))
+                    .unwrap_or(egui::Rect::NOTHING)
+            })
+        };
+        frame(vec![], 0.0);
+        let at = combo.borrow().expect("the node theme drop-down");
+        let mut ev = vec![egui::Event::PointerMoved(at)];
+        for pressed in [true, false] {
+            ev.push(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            });
+        }
+        frame(ev, 0.1);
+        (0..10)
+            .map(|k| frame(vec![], 0.2 + k as f64 * 0.1))
+            .collect()
+    }
+
+    /// A theme list that needs more room than the window leaves below it
+    /// opens there anyway, scrolling, and holds still.
+    #[test]
+    fn the_theme_list_opens_below_its_button() {
+        let msx = eui_core::msx::examples::MSX;
+        for h in [250.0, 300.0, 400.0, 900.0] {
+            let r = list_rects(msx, h);
+            assert!(r.windows(2).all(|w| w[0] == w[1]), "{h}: {r:?}");
+            // below the drop-down (at the top of the Themes group), not beside it
+            assert_eq!(r[0].left(), 19.0, "{h}: {r:?}");
+            assert!(r[0].top() > 100.0 && r[0].bottom() <= h, "{h}: {r:?}");
+        }
     }
 }
