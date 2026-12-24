@@ -77,9 +77,13 @@ pub fn write(app: &EpanetApp) -> Result<Vec<u8>, String> {
     let json = serde_json::to_string_pretty(&project).map_err(|e| e.to_string())?;
     let mut buf = std::io::Cursor::new(Vec::new());
     let mut z = zip::ZipWriter::new(&mut buf);
-    let opts = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
     let mut put = |name: &str, bytes: &[u8]| -> Result<(), String> {
+        let opts = zip::write::SimpleFileOptions::default().compression_method(if name == IMAGE {
+            // (compressed already)
+            zip::CompressionMethod::Stored
+        } else {
+            zip::CompressionMethod::Deflated
+        });
         z.start_file(name, opts).map_err(|e| e.to_string())?;
         z.write_all(bytes).map_err(|e| e.to_string())
     };

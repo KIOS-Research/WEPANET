@@ -427,6 +427,9 @@ pub struct BasemapImage {
     pub size: [usize; 2],
     /// The image as loaded, for switching Grayscale on and off.
     original: egui::ColorImage,
+    /// The same as PNG, once a project file has asked for it (a large image
+    /// takes seconds to compress in the browser, where drafts are written).
+    png: std::cell::OnceCell<Vec<u8>>,
 }
 
 impl BasemapImage {
@@ -446,16 +449,19 @@ impl BasemapImage {
 /// The image basemap, for a project file: its name, as PNG, and where it lies.
 pub(crate) fn image_for_project(app: &EpanetApp) -> Option<(String, Vec<u8>, [f64; 4])> {
     let img = app.basemap.image.as_ref()?;
-    let o = &img.original;
-    let rgba: Vec<u8> = o
-        .pixels
-        .iter()
-        .flat_map(|p| p.to_srgba_unmultiplied())
-        .collect();
-    let buf = image::RgbaImage::from_raw(o.size[0] as u32, o.size[1] as u32, rgba)?;
-    let mut png = std::io::Cursor::new(Vec::new());
-    buf.write_to(&mut png, image::ImageFormat::Png).ok()?;
-    Some((img.name.clone(), png.into_inner(), img.bounds))
+    if img.png.get().is_none() {
+        let o = &img.original;
+        let rgba: Vec<u8> = o
+            .pixels
+            .iter()
+            .flat_map(|p| p.to_srgba_unmultiplied())
+            .collect();
+        let buf = image::RgbaImage::from_raw(o.size[0] as u32, o.size[1] as u32, rgba)?;
+        let mut png = std::io::Cursor::new(Vec::new());
+        buf.write_to(&mut png, image::ImageFormat::Png).ok()?;
+        let _ = img.png.set(png.into_inner());
+    }
+    Some((img.name.clone(), img.png.get()?.clone(), img.bounds))
 }
 
 /// Puts back the image basemap of a project file.
@@ -477,6 +483,7 @@ pub(crate) fn restore_image(
         bounds,
         size: original.size,
         original,
+        png: Default::default(),
     };
     if app.prefs.basemap_gray {
         image.set_gray(ctx, true);
@@ -663,6 +670,7 @@ fn poll(app: &mut EpanetApp, ctx: &egui::Context) {
                     bounds,
                     size,
                     original: img,
+                    png: Default::default(),
                 };
                 if app.prefs.basemap_gray {
                     image.set_gray(ctx, true);

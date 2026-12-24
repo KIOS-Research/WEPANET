@@ -402,10 +402,11 @@ pub fn clear_local_storage() {
     }
 }
 
-/// Reloads the page, the changes given up.
+/// Reloads the page, the changes given up (their draft goes first).
 pub fn reload_page() {
     #[cfg(target_arch = "wasm32")]
-    {
+    wasm_bindgen_futures::spawn_local(async {
+        crate::drafts::discard().await;
         use wasm_bindgen::JsCast;
         let global = js_sys::global();
         let _ = js_sys::Reflect::set(&global, &"euiUnsaved".into(), &false.into());
@@ -415,7 +416,7 @@ pub fn reload_page() {
         {
             let _ = reload.call0(&location);
         }
-    }
+    });
 }
 
 /// What is saved: text, or a file's bytes.
