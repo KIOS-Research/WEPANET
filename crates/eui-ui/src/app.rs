@@ -577,6 +577,13 @@ pub struct EpanetApp {
     /// What a project file being opened keeps besides its network, for when
     /// the network is in (and its image basemap's picture).
     pub(crate) pending_project: Option<(crate::project::Project, Option<Vec<u8>>)>,
+    /// The copy kept of unsaved work, and those offered (browser).
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) drafts: crate::drafts::State,
+    /// A draft being recovered, for when its network is in: its id and
+    /// whether it was a project.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) pending_draft: Option<(String, bool)>,
     pub(crate) scripts: crate::scripting::ScriptState,
     pub(crate) python: crate::python::PythonState,
     pub(crate) export: crate::export::ExportState,
@@ -625,6 +632,10 @@ impl EpanetApp {
             Dialog::None
         };
         let mut app = EpanetApp {
+            #[cfg(any(target_arch = "wasm32", test))]
+            drafts: Default::default(),
+            #[cfg(any(target_arch = "wasm32", test))]
+            pending_draft: None,
             ctx: cc.egui_ctx.clone(),
             document_id: 0,
             pending_document: None,
@@ -982,6 +993,15 @@ impl EpanetApp {
             // a project: what goes with its network
             self.project = false;
             if let Some((project, image)) = self.pending_project.take() {
+                // a recovered plain INP has its coordinate system in its
+                // text, if it has one: none is added to it
+                #[cfg(any(target_arch = "wasm32", test))]
+                let project = crate::project::Project {
+                    crs: project
+                        .crs
+                        .filter(|_| !matches!(self.pending_draft, Some((_, false)))),
+                    ..project
+                };
                 crate::project::apply(self, project, image);
                 self.project = true;
             }
@@ -1004,6 +1024,8 @@ impl EpanetApp {
                 self.view.fit_pending = true;
                 self.status = msg;
             }
+            #[cfg(any(target_arch = "wasm32", test))]
+            crate::drafts::recovered(self);
         }
     }
 
@@ -1066,6 +1088,10 @@ impl EpanetApp {
                 self.pending_document = None;
                 self.pending_import = None;
                 self.pending_project = None;
+                #[cfg(any(target_arch = "wasm32", test))]
+                {
+                    self.pending_draft = None;
+                }
                 self.msx.pending = None;
                 self.replace_after_save = false;
                 self.dialog = Dialog::None;
@@ -2044,6 +2070,11 @@ impl EpanetApp {
         if self.pending_document.is_some() {
             return;
         }
+        // the window offering drafts has the keyboard
+        #[cfg(any(target_arch = "wasm32", test))]
+        if !self.drafts.offered.is_empty() {
+            return;
+        }
         use egui::{Key, KeyboardShortcut, Modifiers};
         let cmd = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
         let cmd_shift = |k| KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, k);
@@ -2152,6 +2183,7 @@ impl eframe::App for EpanetApp {
         #[cfg(target_arch = "wasm32")]
         if let Some(t) = self.reset_reload {
             if ctx.input(|i| i.time) >= t {
+                self.reset_reload = None;
                 io::reload_page();
             } else {
                 ctx.request_repaint();
@@ -2163,6 +2195,8 @@ impl eframe::App for EpanetApp {
         for event in io::take_save_events() {
             self.finish_save(event);
         }
+        #[cfg(target_arch = "wasm32")]
+        crate::drafts::poll(self);
         crate::catalog::poll(self);
         crate::msx_catalog::poll(self);
         self.poll_simulation();
@@ -2215,6 +2249,8 @@ impl eframe::App for EpanetApp {
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, PREFS_KEY, &self.prefs);
+        #[cfg(target_arch = "wasm32")]
+        crate::drafts::save(self);
     }
 
     /// Often: in the browser the preferences are only saved this way, not

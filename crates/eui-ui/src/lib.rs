@@ -12,6 +12,8 @@ mod data_view;
 mod demands;
 mod dialogs;
 mod dock;
+#[cfg(any(target_arch = "wasm32", test))]
+mod drafts;
 mod dxf;
 mod dxf_layer;
 mod explorer;

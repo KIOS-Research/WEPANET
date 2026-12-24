@@ -10,6 +10,12 @@ use crate::app::{Dialog, EpanetApp};
 use crate::style::Legend;
 
 pub fn show(app: &mut EpanetApp, ctx: &egui::Context) {
+    // over whatever else is open (but not over the questions about unsaved
+    // changes, which recovering can raise)
+    #[cfg(any(target_arch = "wasm32", test))]
+    if !matches!(app.dialog, Dialog::ConfirmReplace | Dialog::ConfirmReload) {
+        crate::drafts::window(app, ctx);
+    }
     crate::basemap::project_crs_window(app, ctx);
     let dialog = app.dialog;
     // Dialogs can be moved (dragged by any free part of them). Each opens in
